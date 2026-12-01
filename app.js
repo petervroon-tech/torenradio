@@ -153,6 +153,8 @@ const state = {
   activeChannelLabel: 'Schiphol Approach Noord / Polderbaan',
   flights: [],
   lockedFlightId: null,
+  activeTalkIndex: 0,
+  currentTalkingFlightId: null,
   lastVoiceLogMs: 0,
   voiceActive: false,
   isPlaying: false,
@@ -494,6 +496,9 @@ class LiveAudioEngine {
       const isTalking = state.isPlaying && Boolean(this.lastTalkMs && nowMs - this.lastTalkMs < 1500);
       if (isTalking !== state.voiceActive) {
         state.voiceActive = isTalking;
+        if (isTalking && !state.lockedFlightId) {
+          advanceTalkingFlight();
+        }
         updateVoiceIndicatorUI(isTalking);
       }
       if (isTalking && nowMs - state.lastVoiceLogMs > 6500) {
@@ -548,9 +553,12 @@ function updateVoiceIndicatorUI(isTalking) {
   const liveTag = document.getElementById('talkingLiveBanner');
   if (liveTag) {
     liveTag.classList.toggle('active', isTalking);
-    liveTag.textContent = isTalking && activeFlight
-      ? `🎙️ COMMUNICATIE ACTIEF: ${activeFlight.callsign} (${activeFlight.registration} · ${activeFlight.aircraftType})`
-      : (activeFlight ? `📻 Klaar op frequentie: ${activeFlight.callsign}` : '');
+    const liveSpan = liveTag.querySelector('span');
+    if (liveSpan) {
+      liveSpan.textContent = isTalking && activeFlight
+        ? `🎙️ SPREEKT MET TOREN: ${activeFlight.callsign} (${activeFlight.registration} · ${activeFlight.aircraftType})`
+        : (activeFlight ? `📻 Klaar op frequentie: ${activeFlight.callsign}` : '');
+    }
   }
 
   if (pill) {
@@ -773,13 +781,39 @@ function getSectorFlights(sectorKey) {
   return state.flights.filter(f => f.sector === sectorKey);
 }
 
+function getTalkingCandidates() {
+  const secFlights = getSectorFlights(state.sector);
+  const pool = secFlights.length > 0 ? secFlights : state.flights;
+  return pool.slice(0, 6);
+}
+
 function getActiveCommunicatingFlight() {
   if (state.lockedFlightId) {
     const found = state.flights.find(f => f.id === state.lockedFlightId);
     if (found) return found;
   }
-  const secFlights = getSectorFlights(state.sector);
-  return secFlights.length > 0 ? secFlights[0] : (state.flights[0] || null);
+  const candidates = getTalkingCandidates();
+  if (candidates.length === 0) return null;
+  if (state.currentTalkingFlightId) {
+    const cur = candidates.find(f => f.id === state.currentTalkingFlightId);
+    if (cur) return cur;
+  }
+  const chosen = candidates[state.activeTalkIndex % candidates.length];
+  state.currentTalkingFlightId = chosen.id;
+  return chosen;
+}
+
+function advanceTalkingFlight() {
+  if (state.lockedFlightId) return;
+  const candidates = getTalkingCandidates();
+  if (candidates.length === 0) return;
+  if (candidates.length > 1) {
+    state.activeTalkIndex = (state.activeTalkIndex + 1) % candidates.length;
+  } else {
+    state.activeTalkIndex = 0;
+  }
+  state.currentTalkingFlightId = candidates[state.activeTalkIndex].id;
+  updateTalkingFlightPanel(true);
 }
 
 function renderSectorCounts() {
@@ -860,7 +894,7 @@ function renderFlightBlocks() {
   }
 }
 
-function updateTalkingFlightPanel() {
+function updateTalkingFlightPanel(flash = false) {
   const box = document.getElementById('talkingFlightBox');
   if (!box) return;
   const f = getActiveCommunicatingFlight();
@@ -874,11 +908,15 @@ function updateTalkingFlightPanel() {
   }
 
   const isTalking = state.voiceActive;
+  const isLocked = Boolean(state.lockedFlightId);
   box.innerHTML = `
     <div id="talkingLiveBanner" class="talking-live-banner${isTalking ? ' active' : ''}">
-      ${isTalking
-        ? `🎙️ COMMUNICATIE ACTIEF: ${f.callsign} (${f.registration} · ${f.aircraftType})`
-        : `📻 Klaar op frequentie: ${f.callsign}`}
+      <span>${isTalking
+        ? `🎙️ SPREEKT MET TOREN: ${f.callsign} (${f.registration} · ${f.aircraftType})`
+        : `📻 Klaar op frequentie: ${f.callsign}`}</span>
+      ${isLocked
+        ? `<button type="button" id="btnUnlockAutoTalk" class="btn-unlock-talk" title="Laat dit blok weer automatisch verspringen bij spraak">🔓 Auto-verspringen</button>`
+        : `<span class="auto-jump-tag">🔄 Auto-verspringend</span>`}
     </div>
     <div class="tf-header">
       <div>
@@ -893,9 +931,27 @@ function updateTalkingFlightPanel() {
       <div class="tf-cell"><span class="tf-lbl">Handeling</span><span class="tf-val">${f.phase.action}</span></div>
       <div class="tf-cell"><span class="tf-lbl">Hoogte</span><span class="tf-val">${f.altMeters} m (${f.altFt} ft)</span></div>
       <div class="tf-cell"><span class="tf-lbl">Snelheid</span><span class="tf-val">${f.speedKmh} km/u (${f.speedKts} kt)</span></div>
+      <div class="tf-cell"><span class="tf-lbl">Koers / V-snelheid</span><span class="tf-val">${f.track}° · ${f.vspeedFpm >= 0 ? '+' : ''}${f.vspeedFpm} fpm</span></div>
       <div class="tf-cell"><span class="tf-lbl">Sector / Afstand</span><span class="tf-val">${f.sector} · ${f.distKm} km</span></div>
+      <div class="tf-cell"><span class="tf-lbl">Status</span><span class="tf-val">${isTalking ? '🟢 In gesprek' : '🔵 Luisteren'}</span></div>
     </div>
   `;
+
+  const unlockBtn = document.getElementById('btnUnlockAutoTalk');
+  if (unlockBtn) {
+    unlockBtn.addEventListener('click', () => {
+      state.lockedFlightId = null;
+      renderFlightBlocks();
+      updateTalkingFlightPanel(true);
+      updateVoiceIndicatorUI(state.voiceActive);
+    });
+  }
+
+  if (flash) {
+    box.classList.remove('tx-flash');
+    void box.offsetWidth;
+    box.classList.add('tx-flash');
+  }
 }
 
 function renderRecordingsArchive() {
@@ -969,6 +1025,8 @@ function selectAirport(icao) {
 function selectSector(sectorKey, autoTune = true) {
   state.sector = sectorKey;
   state.lockedFlightId = null;
+  state.currentTalkingFlightId = null;
+  state.activeTalkIndex = 0;
 
   document.querySelectorAll('.sector-block').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.sector === sectorKey);

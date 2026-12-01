@@ -569,6 +569,11 @@ body {
   box-shadow: 0 0 22px rgba(16, 185, 129, 0.3);
 }
 .talking-live-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
   font-size: 0.74rem;
   font-weight: 800;
   color: var(--cyan);
@@ -583,6 +588,34 @@ body {
   background: rgba(16, 185, 129, 0.22);
   border-color: var(--green);
   animation: pulseTalkGlow 1.3s ease-in-out infinite;
+}
+.auto-jump-tag {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #94a3b8;
+  background: rgba(15, 23, 42, 0.6);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.btn-unlock-talk {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--ns-yellow);
+  background: rgba(255, 201, 23, 0.14);
+  border: 1px solid rgba(255, 201, 23, 0.45);
+  border-radius: 999px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.btn-unlock-talk:hover {
+  background: rgba(255, 201, 23, 0.25);
+}
+.talking-flight-box.tx-flash {
+  animation: txJumpFlash 0.55s ease-out;
+}
+@keyframes txJumpFlash {
+  0% { transform: scale(1.015); box-shadow: 0 0 28px rgba(16, 185, 129, 0.7); }
+  100% { transform: scale(1); }
 }
 .tf-empty { font-size: 0.8rem; color: var(--text-sub); line-height: 1.45; }
 
