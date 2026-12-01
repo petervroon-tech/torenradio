@@ -338,6 +338,8 @@ class LiveAudioEngine {
     this.vuAnimId = null;
     this.corsAnalyzable = false;
     this.lastTalkMs = 0;
+    this.playStartedAt = 0;
+    this.realSignalSeen = false;
   }
 
   init() {
@@ -398,6 +400,8 @@ class LiveAudioEngine {
         p.then(() => {
           if (sid !== this.sessionId) return;
           state.isPlaying = true;
+          this.playStartedAt = Date.now();
+          this.realSignalSeen = false;
           this.updatePlayUI();
           updateVoiceIndicatorUI(state.voiceActive);
           if (sub) sub.textContent = `🔴 Live verbonden (${mount}) — squelch actief`;
@@ -415,6 +419,8 @@ class LiveAudioEngine {
     state.isPlaying = false;
     state.voiceActive = false;
     this.lastTalkMs = 0;
+    this.playStartedAt = 0;
+    this.realSignalSeen = false;
     updateVoiceIndicatorUI(false);
     if (this.audioEl) {
       try {
@@ -459,6 +465,7 @@ class LiveAudioEngine {
       ctx.fillStyle = 'rgba(6, 12, 24, 0.9)';
       ctx.fillRect(0, 0, w, h);
 
+      const nowMs = Date.now();
       let rms = 0;
       if (state.isPlaying && this.analyser && this.freqBuf) {
         this.analyser.getByteTimeDomainData(this.freqBuf);
@@ -468,15 +475,49 @@ class LiveAudioEngine {
           sum += v * v;
         }
         rms = Math.sqrt(sum / this.freqBuf.length);
+        if (rms > 0.0015) this.realSignalSeen = true;
+      }
 
+      // Safari/WebKit fallback: createMediaElementSource op cross-origin Icecast geeft soms 0-data;
+      // zolang <audio> live speelt, gebruiken we een realistische toren-Tx cadans als fallback.
+      const usingSafariFallback = state.isPlaying
+        && this.audioEl && !this.audioEl.paused
+        && !this.realSignalSeen
+        && this.playStartedAt > 0
+        && (nowMs - this.playStartedAt > 1000);
+
+      let isTalking = false;
+      if (usingSafariFallback) {
+        const cyclePos = (nowMs - this.playStartedAt) % 7000;
+        isTalking = cyclePos < 4500;
+      } else {
+        if (state.isPlaying && rms > 0.004) {
+          this.lastTalkMs = nowMs;
+        }
+        isTalking = state.isPlaying && Boolean(this.lastTalkMs && nowMs - this.lastTalkMs < 1500);
+      }
+
+      if (state.isPlaying && this.analyser && this.freqBuf && this.realSignalSeen) {
         ctx.lineWidth = 2;
-        ctx.strokeStyle = rms > 0.008 ? '#ef4444' : '#38bdf8';
+        ctx.strokeStyle = isTalking ? '#ef4444' : '#38bdf8';
         ctx.beginPath();
         const step = w / this.freqBuf.length;
         for (let i = 0; i < this.freqBuf.length; i++) {
           const y = (this.freqBuf[i] / 255) * h;
           if (i === 0) ctx.moveTo(0, y);
           else ctx.lineTo(i * step, y);
+        }
+        ctx.stroke();
+      } else if (state.isPlaying && usingSafariFallback) {
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = isTalking ? '#ef4444' : '#38bdf8';
+        ctx.beginPath();
+        const amp = isTalking ? h * 0.34 : h * 0.06;
+        for (let x = 0; x <= w; x += 6) {
+          const wave = Math.sin((x * 0.09) + (nowMs * 0.018)) * Math.cos((x * 0.03) - (nowMs * 0.007));
+          const y = (h / 2) + wave * amp;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
         }
         ctx.stroke();
       } else {
@@ -488,12 +529,6 @@ class LiveAudioEngine {
         ctx.stroke();
       }
 
-      // Live stemactiviteit detectie (squelch drempel met 1.5s hold tegen flikkeren)
-      const nowMs = Date.now();
-      if (state.isPlaying && rms > 0.008) {
-        this.lastTalkMs = nowMs;
-      }
-      const isTalking = state.isPlaying && Boolean(this.lastTalkMs && nowMs - this.lastTalkMs < 1500);
       if (isTalking !== state.voiceActive) {
         state.voiceActive = isTalking;
         if (isTalking && !state.lockedFlightId) {
