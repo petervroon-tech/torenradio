@@ -306,6 +306,7 @@ window.handleTorenAdsbFeed = (data) => {
   renderSectorCounts();
   renderFlightBlocks();
   updateTalkingFlightPanel();
+  updateVoiceIndicatorUI(state.voiceActive);
   updateMapMarkers();
 };
 
@@ -334,6 +335,7 @@ class LiveAudioEngine {
     this.sessionId = 0;
     this.vuAnimId = null;
     this.corsAnalyzable = false;
+    this.lastTalkMs = 0;
   }
 
   init() {
@@ -395,6 +397,7 @@ class LiveAudioEngine {
           if (sid !== this.sessionId) return;
           state.isPlaying = true;
           this.updatePlayUI();
+          updateVoiceIndicatorUI(state.voiceActive);
           if (sub) sub.textContent = `🔴 Live verbonden (${mount}) — squelch actief`;
           appendVoiceLog(`📻 Afgestemd op ${state.activeChannelLabel} (${state.activeFreq} MHz)`);
         }).catch((err) => {
@@ -409,6 +412,8 @@ class LiveAudioEngine {
     this.sessionId++;
     state.isPlaying = false;
     state.voiceActive = false;
+    this.lastTalkMs = 0;
+    updateVoiceIndicatorUI(false);
     if (this.audioEl) {
       try {
         this.audioEl.pause();
@@ -481,14 +486,18 @@ class LiveAudioEngine {
         ctx.stroke();
       }
 
-      // Live stemactiviteit detectie (squelch drempel)
-      const isTalking = state.isPlaying && rms > 0.015;
+      // Live stemactiviteit detectie (squelch drempel met 1.5s hold tegen flikkeren)
+      const nowMs = Date.now();
+      if (state.isPlaying && rms > 0.008) {
+        this.lastTalkMs = nowMs;
+      }
+      const isTalking = state.isPlaying && Boolean(this.lastTalkMs && nowMs - this.lastTalkMs < 1500);
       if (isTalking !== state.voiceActive) {
         state.voiceActive = isTalking;
         updateVoiceIndicatorUI(isTalking);
       }
-      if (isTalking && Date.now() - state.lastVoiceLogMs > 6500) {
-        state.lastVoiceLogMs = Date.now();
+      if (isTalking && nowMs - state.lastVoiceLogMs > 6500) {
+        state.lastVoiceLogMs = nowMs;
         const activeFlight = getActiveCommunicatingFlight();
         if (activeFlight) {
           appendVoiceLog(
@@ -510,19 +519,54 @@ function updateVoiceIndicatorUI(isTalking) {
   const led = document.getElementById('voiceLedDot');
   const pill = document.getElementById('voiceStatusPill');
   const panel = document.getElementById('commActiveCard');
+  const talkingBox = document.getElementById('talkingFlightBox');
+  const activeFlight = getActiveCommunicatingFlight();
+  const activeId = activeFlight ? activeFlight.id : null;
 
   if (led) led.classList.toggle('on', isTalking);
   if (panel) panel.classList.toggle('voice-active', isTalking);
+  if (talkingBox) talkingBox.classList.toggle('voice-active', isTalking);
+
+  // Licht ook het actieve sector-blok (N/O/Z/W/Overvliegend) op tijdens spraak
+  document.querySelectorAll('.sector-block').forEach(btn => {
+    btn.classList.toggle('voice-active', isTalking && btn.dataset.sector === state.sector);
+  });
+
+  // Licht het communicerende vliegtuigblok op in de lijst
+  document.querySelectorAll('.flight-square-card').forEach(card => {
+    const isTarget = Boolean(activeId && card.dataset.flightId === activeId);
+    card.classList.toggle('active-target', isTarget);
+    card.classList.toggle('voice-talking', isTalking && isTarget);
+    const badge = card.querySelector('.fsc-talk-badge');
+    if (badge) {
+      badge.textContent = (isTalking && isTarget) ? '🎙️ SPREEKT MET TOREN' : (isTarget ? '📻 Geselecteerd voor toren' : '');
+      badge.style.display = isTarget ? 'inline-flex' : 'none';
+    }
+  });
+
+  // Werk de live statusbadge in het communicatiepaneel bij met het callsign
+  const liveTag = document.getElementById('talkingLiveBanner');
+  if (liveTag) {
+    liveTag.classList.toggle('active', isTalking);
+    liveTag.textContent = isTalking && activeFlight
+      ? `🎙️ COMMUNICATIE ACTIEF: ${activeFlight.callsign} (${activeFlight.registration} · ${activeFlight.aircraftType})`
+      : (activeFlight ? `📻 Klaar op frequentie: ${activeFlight.callsign}` : '');
+  }
+
   if (pill) {
     if (!state.isPlaying) {
       pill.className = 'pill-tag muted';
       pill.textContent = '🔇 Standby';
     } else if (isTalking) {
       pill.className = 'pill-tag green';
-      pill.textContent = '🎙️ STEM ACTIEF (Toren/Cockpit)';
+      pill.textContent = activeFlight
+        ? `🎙️ SPREEKT: ${activeFlight.callsign}`
+        : '🎙️ STEM ACTIEF (Toren/Cockpit)';
     } else {
       pill.className = 'pill-tag cyan';
-      pill.textContent = '📻 Luisteren (Squelch)';
+      pill.textContent = activeFlight
+        ? `📻 Luisteren (${activeFlight.callsign})`
+        : '📻 Luisteren (Squelch)';
     }
   }
 }
@@ -768,11 +812,25 @@ function renderFlightBlocks() {
     return;
   }
 
+  const activeFlight = getActiveCommunicatingFlight();
+  const activeId = activeFlight ? activeFlight.id : null;
+
   grid.innerHTML = '';
   for (const f of list) {
+    const isSelected = state.lockedFlightId === f.id;
+    const isTarget = Boolean(activeId && f.id === activeId);
+    const isTalking = state.voiceActive && isTarget;
+
     const card = document.createElement('div');
-    card.className = 'flight-square-card' + (state.lockedFlightId === f.id ? ' selected' : '');
+    card.dataset.flightId = f.id;
+    card.className = 'flight-square-card'
+      + (isSelected ? ' selected' : '')
+      + (isTarget ? ' active-target' : '')
+      + (isTalking ? ' voice-talking' : '');
     card.innerHTML = `
+      <div class="fsc-talk-badge" style="display:${isTarget ? 'inline-flex' : 'none'}">
+        ${isTalking ? '🎙️ SPREEKT MET TOREN' : '📻 Geselecteerd voor toren'}
+      </div>
       <div class="fsc-top">
         <span class="fsc-callsign">${f.callsign}</span>
         <span class="fsc-phase-pill ${f.phase.key}">${f.phase.label}</span>
@@ -794,6 +852,7 @@ function renderFlightBlocks() {
       state.lockedFlightId = f.id;
       renderFlightBlocks();
       updateTalkingFlightPanel();
+      updateVoiceIndicatorUI(state.voiceActive);
       if (!state.isPlaying) AUDIO.play(state.activeMount);
       appendVoiceLog(`🎯 Toestel geselecteerd: ${f.callsign} (${f.registration} · ${f.aircraftType}) — ${f.phase.action}`);
     });
@@ -805,6 +864,7 @@ function updateTalkingFlightPanel() {
   const box = document.getElementById('talkingFlightBox');
   if (!box) return;
   const f = getActiveCommunicatingFlight();
+  box.classList.toggle('voice-active', Boolean(state.voiceActive && f));
   if (!f) {
     box.innerHTML = `
       <div class="tf-empty">
@@ -813,7 +873,13 @@ function updateTalkingFlightPanel() {
     return;
   }
 
+  const isTalking = state.voiceActive;
   box.innerHTML = `
+    <div id="talkingLiveBanner" class="talking-live-banner${isTalking ? ' active' : ''}">
+      ${isTalking
+        ? `🎙️ COMMUNICATIE ACTIEF: ${f.callsign} (${f.registration} · ${f.aircraftType})`
+        : `📻 Klaar op frequentie: ${f.callsign}`}
+    </div>
     <div class="tf-header">
       <div>
         <span class="tf-callsign">${f.callsign}</span>
@@ -922,6 +988,7 @@ function selectSector(sectorKey, autoTune = true) {
 
   renderFlightBlocks();
   updateTalkingFlightPanel();
+  updateVoiceIndicatorUI(state.voiceActive);
 
   if (autoTune && state.isPlaying) {
     AUDIO.play(state.activeMount);

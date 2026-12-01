@@ -561,6 +561,28 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.talking-flight-box.voice-active {
+  border-color: var(--green);
+  background: rgba(6, 36, 28, 0.85);
+  box-shadow: 0 0 22px rgba(16, 185, 129, 0.3);
+}
+.talking-live-banner {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--cyan);
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 8px;
+  padding: 5px 9px;
+  margin-bottom: 8px;
+}
+.talking-live-banner.active {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.22);
+  border-color: var(--green);
+  animation: pulseTalkGlow 1.3s ease-in-out infinite;
 }
 .tf-empty { font-size: 0.8rem; color: var(--text-sub); line-height: 1.45; }
 
@@ -725,6 +747,42 @@ body {
   background: linear-gradient(155deg, rgba(0, 48, 130, 0.78), rgba(14, 165, 233, 0.25));
   border-color: var(--ns-yellow);
   box-shadow: 0 4px 18px rgba(255, 201, 23, 0.22);
+}
+.flight-square-card.active-target {
+  border-color: var(--cyan);
+}
+.flight-square-card.voice-talking {
+  background: linear-gradient(155deg, rgba(6, 78, 59, 0.85), rgba(16, 185, 129, 0.28));
+  border-color: var(--green);
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.42);
+  animation: pulseTalkGlow 1.3s ease-in-out infinite;
+}
+.fsc-talk-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  font-size: 0.68rem;
+  font-weight: 850;
+  letter-spacing: 0.03em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--cyan);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+.flight-square-card.voice-talking .fsc-talk-badge {
+  background: rgba(16, 185, 129, 0.28);
+  color: #6ee7b7;
+  border-color: var(--green);
+}
+.sector-block.voice-active {
+  border-color: var(--green) !important;
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.45) !important;
+}
+@keyframes pulseTalkGlow {
+  0%, 100% { box-shadow: 0 0 14px rgba(16, 185, 129, 0.3); }
+  50% { box-shadow: 0 0 26px rgba(16, 185, 129, 0.65); }
 }
 
 .fsc-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
