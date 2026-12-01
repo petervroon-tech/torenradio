@@ -2,12 +2,12 @@
   "app_name": "Torenradio",
   "version": "1.0.0",
   "build": 1,
-  "git_hash": "online",
-  "timestamp": "2026-12-01T16:55:25.146286+00:00",
+  "git_hash": "1b95329",
+  "timestamp": "2026-12-01T17:54:26.802519+00:00",
   "features": [
     "100% Echte menselijke live stemmen tussen verkeerstoren en cockpit via LiveATC (0% computerstemmen, geen vooraf opgenomen bandjes).",
     "Strikte communicatie op vliegveldniveau met 5 vierkante sectorblokken: Noord, Oost, Zuid, West en Overvliegend.",
-    "Live stemactiviteit-herkenning & ADS-B vliegtuigkoppeling: toont direct welk vliegtuig communiceert (vluchtnummer, callsign, registratie, toesteltype, route, hoogte, snelheid en vliegfase).",
+    "Rode omlijning en automatisch verspringend communicatieblok op 1 vaste plek met alle live ADS-B vliegtuiggegevens (callsign, vluchtnummer, registratie, toesteltype, route, hoogte, snelheid, koers en vliegfase).",
     "Directe opnamefunctie in zowel ongecomprimeerd WAV (.wav) als MP3 (.mp3 via ingebouwde LAME encoder).",
     "Strakke Treinen-stijl interface met permanente linker zijbalk, vierkante blokken, donkere glassmorphism en live satellietkaart."
   ]
