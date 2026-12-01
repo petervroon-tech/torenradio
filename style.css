@@ -504,8 +504,8 @@ body {
 }
 
 .comm-panel.voice-active {
-  border-color: var(--green);
-  box-shadow: 0 0 22px rgba(16, 185, 129, 0.25);
+  border: 2px solid var(--red);
+  box-shadow: 0 0 24px rgba(239, 68, 68, 0.35);
 }
 
 .panel-head-row {
@@ -525,8 +525,8 @@ body {
   transition: background 0.15s ease, box-shadow 0.15s ease;
 }
 .voice-led.on {
-  background: var(--green);
-  box-shadow: 0 0 12px var(--green);
+  background: var(--red);
+  box-shadow: 0 0 12px var(--red);
 }
 
 .station-info-strip {
@@ -564,9 +564,9 @@ body {
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 .talking-flight-box.voice-active {
-  border-color: var(--green);
-  background: rgba(6, 36, 28, 0.85);
-  box-shadow: 0 0 22px rgba(16, 185, 129, 0.3);
+  border: 2px solid var(--red);
+  background: rgba(69, 10, 10, 0.72);
+  box-shadow: 0 0 24px rgba(239, 68, 68, 0.38);
 }
 .talking-live-banner {
   display: flex;
@@ -584,9 +584,9 @@ body {
   margin-bottom: 8px;
 }
 .talking-live-banner.active {
-  color: #6ee7b7;
-  background: rgba(16, 185, 129, 0.22);
-  border-color: var(--green);
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.22);
+  border-color: var(--red);
   animation: pulseTalkGlow 1.3s ease-in-out infinite;
 }
 .auto-jump-tag {
@@ -614,7 +614,7 @@ body {
   animation: txJumpFlash 0.55s ease-out;
 }
 @keyframes txJumpFlash {
-  0% { transform: scale(1.015); box-shadow: 0 0 28px rgba(16, 185, 129, 0.7); }
+  0% { transform: scale(1.015); box-shadow: 0 0 30px rgba(239, 68, 68, 0.75); }
   100% { transform: scale(1); }
 }
 .tf-empty { font-size: 0.8rem; color: var(--text-sub); line-height: 1.45; }
@@ -785,9 +785,9 @@ body {
   border-color: var(--cyan);
 }
 .flight-square-card.voice-talking {
-  background: linear-gradient(155deg, rgba(6, 78, 59, 0.85), rgba(16, 185, 129, 0.28));
-  border-color: var(--green);
-  box-shadow: 0 0 24px rgba(16, 185, 129, 0.42);
+  background: linear-gradient(155deg, rgba(127, 29, 29, 0.85), rgba(239, 68, 68, 0.25));
+  border: 2px solid var(--red);
+  box-shadow: 0 0 24px rgba(239, 68, 68, 0.45);
   animation: pulseTalkGlow 1.3s ease-in-out infinite;
 }
 .fsc-talk-badge {
@@ -805,17 +805,17 @@ body {
   border: 1px solid rgba(56, 189, 248, 0.35);
 }
 .flight-square-card.voice-talking .fsc-talk-badge {
-  background: rgba(16, 185, 129, 0.28);
-  color: #6ee7b7;
-  border-color: var(--green);
+  background: rgba(239, 68, 68, 0.28);
+  color: #fca5a5;
+  border-color: var(--red);
 }
 .sector-block.voice-active {
-  border-color: var(--green) !important;
-  box-shadow: 0 0 20px rgba(16, 185, 129, 0.45) !important;
+  border-color: var(--red) !important;
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.5) !important;
 }
 @keyframes pulseTalkGlow {
-  0%, 100% { box-shadow: 0 0 14px rgba(16, 185, 129, 0.3); }
-  50% { box-shadow: 0 0 26px rgba(16, 185, 129, 0.65); }
+  0%, 100% { box-shadow: 0 0 14px rgba(239, 68, 68, 0.35); }
+  50% { box-shadow: 0 0 28px rgba(239, 68, 68, 0.75); }
 }
 
 .fsc-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }

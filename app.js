@@ -470,7 +470,7 @@ class LiveAudioEngine {
         rms = Math.sqrt(sum / this.freqBuf.length);
 
         ctx.lineWidth = 2;
-        ctx.strokeStyle = rms > 0.015 ? '#10b981' : '#38bdf8';
+        ctx.strokeStyle = rms > 0.008 ? '#ef4444' : '#38bdf8';
         ctx.beginPath();
         const step = w / this.freqBuf.length;
         for (let i = 0; i < this.freqBuf.length; i++) {
@@ -566,7 +566,7 @@ function updateVoiceIndicatorUI(isTalking) {
       pill.className = 'pill-tag muted';
       pill.textContent = '🔇 Standby';
     } else if (isTalking) {
-      pill.className = 'pill-tag green';
+      pill.className = 'pill-tag red';
       pill.textContent = activeFlight
         ? `🎙️ SPREEKT: ${activeFlight.callsign}`
         : '🎙️ STEM ACTIEF (Toren/Cockpit)';
@@ -933,7 +933,7 @@ function updateTalkingFlightPanel(flash = false) {
       <div class="tf-cell"><span class="tf-lbl">Snelheid</span><span class="tf-val">${f.speedKmh} km/u (${f.speedKts} kt)</span></div>
       <div class="tf-cell"><span class="tf-lbl">Koers / V-snelheid</span><span class="tf-val">${f.track}° · ${f.vspeedFpm >= 0 ? '+' : ''}${f.vspeedFpm} fpm</span></div>
       <div class="tf-cell"><span class="tf-lbl">Sector / Afstand</span><span class="tf-val">${f.sector} · ${f.distKm} km</span></div>
-      <div class="tf-cell"><span class="tf-lbl">Status</span><span class="tf-val">${isTalking ? '🟢 In gesprek' : '🔵 Luisteren'}</span></div>
+      <div class="tf-cell"><span class="tf-lbl">Status</span><span class="tf-val">${isTalking ? '🔴 In gesprek' : '🔵 Luisteren'}</span></div>
     </div>
   `;
 
