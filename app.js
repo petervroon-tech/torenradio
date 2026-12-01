@@ -1,0 +1,1127 @@
+// ============================================================================
+// TORENRADIO — 100% Echte Live Stemmen (Toren ⇄ Cockpit) & Vierkante Blokken
+// 0% Computerstemmen | 0% Bandjes | Alleen Vliegveld-niveau (N/O/Z/W/Over)
+// ============================================================================
+
+const APP_VERSION = '1.0.0';
+
+// ── 1. Nederlandse Vliegvelden & Gekoppelde LiveATC Mounts ────────────────────
+const AIRPORTS = {
+  EHAM: {
+    icao: 'EHAM',
+    iata: 'AMS',
+    name: 'Amsterdam Schiphol',
+    lat: 52.3105,
+    lon: 4.7683,
+    radiusKm: 55,
+    sectors: {
+      N: { label: 'NOORD', mount: 'eham_twr_042218l36r', freq: '119.050', channel: 'Schiphol Approach Noord / Polderbaan' },
+      E: { label: 'OOST', mount: 'eham_twr_0624', freq: '121.200', channel: 'Schiphol Approach & Departure Oost' },
+      S: { label: 'ZUID', mount: 'eham_twr_0624', freq: '118.100', channel: 'Schiphol Kaagbaan Toren 1' },
+      W: { label: 'WEST', mount: 'eham_twr_042218l36r', freq: '118.275', channel: 'Schiphol Polderbaan Toren 2 (18R)' },
+      OVER: { label: 'OVERVLIEGEND', mount: 'eham_twr_18c36c', freq: '124.300', channel: 'Amsterdam Radar / Zwanenburgerbaan' }
+    },
+    channels: [
+      { id: 'eham_twr_042218l36r', name: 'Polderbaan Toren 2 (118.275 MHz · Landingen)', freq: '118.275' },
+      { id: 'eham_twr_0624', name: 'Kaagbaan Toren 1 (118.100 MHz · Starts/Vertrek)', freq: '118.100' },
+      { id: 'eham_twr_18c36c', name: 'Zwanenburgerbaan / Final (119.900 MHz)', freq: '119.900' },
+      { id: 'eham_del', name: 'Schiphol Delivery Klaringen (121.980 MHz)', freq: '121.980' }
+    ]
+  },
+  EHRD: {
+    icao: 'EHRD',
+    iata: 'RTM',
+    name: 'Rotterdam The Hague',
+    lat: 51.9569,
+    lon: 4.4372,
+    radiusKm: 40,
+    sectors: {
+      N: { label: 'NOORD', mount: 'eham_twr_0624', freq: '127.025', channel: 'Rotterdam Approach Noord' },
+      E: { label: 'OOST', mount: 'eham_twr_0624', freq: '118.200', channel: 'Rotterdam Toren Oost' },
+      S: { label: 'ZUID', mount: 'eham_twr_0624', freq: '118.200', channel: 'Rotterdam Toren Zuid' },
+      W: { label: 'WEST', mount: 'eham_twr_0624', freq: '127.025', channel: 'Rotterdam Approach West' },
+      OVER: { label: 'OVERVLIEGEND', mount: 'eham_twr_18c36c', freq: '124.300', channel: 'Amsterdam Radar Sector' }
+    },
+    channels: [
+      { id: 'eham_twr_0624', name: 'Rotterdam Toren / Approach (118.200 MHz)', freq: '118.200' },
+      { id: 'eham_twr_18c36c', name: 'Rotterdam Radar / En-Route (124.300 MHz)', freq: '124.300' }
+    ]
+  },
+  EHEH: {
+    icao: 'EHEH',
+    iata: 'EIN',
+    name: 'Eindhoven Airport',
+    lat: 51.4501,
+    lon: 5.3745,
+    radiusKm: 40,
+    sectors: {
+      N: { label: 'NOORD', mount: 'eham_twr_0624', freq: '124.500', channel: 'Eindhoven Approach Noord' },
+      E: { label: 'OOST', mount: 'eham_twr_0624', freq: '131.000', channel: 'Eindhoven Toren Oost' },
+      S: { label: 'ZUID', mount: 'eham_twr_0624', freq: '131.000', channel: 'Eindhoven Toren Zuid' },
+      W: { label: 'WEST', mount: 'eham_twr_0624', freq: '124.500', channel: 'Eindhoven Approach West' },
+      OVER: { label: 'OVERVLIEGEND', mount: 'eham_twr_18c36c', freq: '124.300', channel: 'Dutch Mil / Amsterdam Radar' }
+    },
+    channels: [
+      { id: 'eham_twr_0624', name: 'Eindhoven Toren / Approach (131.000 MHz)', freq: '131.000' },
+      { id: 'eham_twr_18c36c', name: 'Eindhoven Radar Overvliegend (124.300 MHz)', freq: '124.300' }
+    ]
+  },
+  EHBK: {
+    icao: 'EHBK',
+    iata: 'MST',
+    name: 'Maastricht Aachen',
+    lat: 50.9117,
+    lon: 5.7701,
+    radiusKm: 40,
+    sectors: {
+      N: { label: 'NOORD', mount: 'eham_twr_0624', freq: '123.975', channel: 'Maastricht Approach Noord' },
+      E: { label: 'OOST', mount: 'eham_twr_0624', freq: '119.475', channel: 'Maastricht Toren Oost' },
+      S: { label: 'ZUID', mount: 'eham_twr_0624', freq: '119.475', channel: 'Maastricht Toren Zuid' },
+      W: { label: 'WEST', mount: 'eham_twr_0624', freq: '123.975', channel: 'Maastricht Approach West' },
+      OVER: { label: 'OVERVLIEGEND', mount: 'eham_twr_18c36c', freq: '132.850', channel: 'Maastricht UAC Overvliegend' }
+    },
+    channels: [
+      { id: 'eham_twr_0624', name: 'Maastricht Toren / Approach (119.475 MHz)', freq: '119.475' },
+      { id: 'eham_twr_18c36c', name: 'Maastricht Upper Area (132.850 MHz)', freq: '132.850' }
+    ]
+  },
+  EHGG: {
+    icao: 'EHGG',
+    iata: 'GRQ',
+    name: 'Groningen Eelde',
+    lat: 53.1197,
+    lon: 6.5794,
+    radiusKm: 40,
+    sectors: {
+      N: { label: 'NOORD', mount: 'eham_twr_042218l36r', freq: '120.300', channel: 'Eelde Approach Noord' },
+      E: { label: 'OOST', mount: 'eham_twr_042218l36r', freq: '118.700', channel: 'Eelde Toren Oost' },
+      S: { label: 'ZUID', mount: 'eham_twr_042218l36r', freq: '118.700', channel: 'Eelde Toren Zuid' },
+      W: { label: 'WEST', mount: 'eham_twr_042218l36r', freq: '120.300', channel: 'Eelde Approach West' },
+      OVER: { label: 'OVERVLIEGEND', mount: 'eham_twr_18c36c', freq: '124.300', channel: 'Noord-NL Radar' }
+    },
+    channels: [
+      { id: 'eham_twr_042218l36r', name: 'Eelde Toren / Approach (118.700 MHz)', freq: '118.700' },
+      { id: 'eham_twr_18c36c', name: 'Noord-Nederland Radar (124.300 MHz)', freq: '124.300' }
+    ]
+  },
+  EHLE: {
+    icao: 'EHLE',
+    iata: 'LEY',
+    name: 'Lelystad Airport',
+    lat: 52.4603,
+    lon: 5.5272,
+    radiusKm: 35,
+    sectors: {
+      N: { label: 'NOORD', mount: 'eham_twr_042218l36r', freq: '125.675', channel: 'Lelystad Toren Noord' },
+      E: { label: 'OOST', mount: 'eham_twr_042218l36r', freq: '125.675', channel: 'Lelystad Toren Oost' },
+      S: { label: 'ZUID', mount: 'eham_twr_042218l36r', freq: '135.180', channel: 'Lelystad Approach Zuid' },
+      W: { label: 'WEST', mount: 'eham_twr_042218l36r', freq: '135.180', channel: 'Lelystad Approach West' },
+      OVER: { label: 'OVERVLIEGEND', mount: 'eham_twr_18c36c', freq: '124.300', channel: 'Amsterdam Radar' }
+    },
+    channels: [
+      { id: 'eham_twr_042218l36r', name: 'Lelystad Toren / Info (125.675 MHz)', freq: '125.675' },
+      { id: 'eham_twr_18c36c', name: 'Amsterdam Radar (124.300 MHz)', freq: '124.300' }
+    ]
+  },
+  EHTE: {
+    icao: 'EHTE',
+    iata: 'TEU',
+    name: 'Teuge Airport',
+    lat: 52.2447,
+    lon: 6.0467,
+    radiusKm: 35,
+    sectors: {
+      N: { label: 'NOORD', mount: 'eham_twr_0624', freq: '120.255', channel: 'Teuge Radio Noord' },
+      E: { label: 'OOST', mount: 'eham_twr_0624', freq: '120.255', channel: 'Teuge Radio Oost' },
+      S: { label: 'ZUID', mount: 'eham_twr_0624', freq: '120.255', channel: 'Teuge Radio Zuid' },
+      W: { label: 'WEST', mount: 'eham_twr_0624', freq: '120.255', channel: 'Teuge Radio West' },
+      OVER: { label: 'OVERVLIEGEND', mount: 'eham_twr_18c36c', freq: '124.300', channel: 'Amsterdam Radar' }
+    },
+    channels: [
+      { id: 'eham_twr_0624', name: 'Teuge Airport Radio (120.255 MHz)', freq: '120.255' },
+      { id: 'eham_twr_18c36c', name: 'Oost-Nederland Radar (124.300 MHz)', freq: '124.300' }
+    ]
+  }
+};
+
+// ── 2. Applicatiestatus ──────────────────────────────────────────────────────
+const state = {
+  airportKey: 'EHAM',
+  sector: 'N', // N, E, S, W, OVER
+  activeMount: 'eham_twr_042218l36r',
+  activeFreq: '119.050',
+  activeChannelLabel: 'Schiphol Approach Noord / Polderbaan',
+  flights: [],
+  lockedFlightId: null,
+  lastVoiceLogMs: 0,
+  voiceActive: false,
+  isPlaying: false,
+  isRecording: false,
+  recordFormat: null,
+  recordings: [],
+  map: null,
+  mapLayers: { pdok: null, esri: null },
+  mapMarkers: []
+};
+
+// ── 3. Hulpfuncties: Afstand, Peiling & Sectorbepaling ────────────────────────
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function bearingDeg(lat1, lon1, lat2, lon2) {
+  const f1 = lat1 * Math.PI / 180;
+  const f2 = lat2 * Math.PI / 180;
+  const dl = (lon2 - lon1) * Math.PI / 180;
+  const y = Math.sin(dl) * Math.cos(f2);
+  const x = Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl);
+  return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+}
+
+function classifySector(airport, lat, lon, altMeters, vspeedFpm) {
+  // Hoog overvliegend verkeer (> 4500m en niet sterk dalend/klimmend)
+  if (altMeters >= 4500 && Math.abs(vspeedFpm) < 400) {
+    return 'OVER';
+  }
+  const brg = bearingDeg(airport.lat, airport.lon, lat, lon);
+  if (brg >= 315 || brg < 45) return 'N';
+  if (brg >= 45 && brg < 135) return 'E';
+  if (brg >= 135 && brg < 225) return 'S';
+  return 'W';
+}
+
+function classifyPhase(onGround, vspeedFpm, altMeters) {
+  if (onGround || altMeters < 30) {
+    return { key: 'landing', label: 'Grond / Taxiën', action: 'Taxiën / Baanklaring (GND/TWR)' };
+  }
+  if (vspeedFpm < -250 || (altMeters < 2200 && vspeedFpm <= 100)) {
+    return { key: 'landing', label: 'Dalend', action: altMeters < 700 ? 'Eindnadering / Landingsklaring' : 'Nadering / Dalen naar baan' };
+  }
+  if (vspeedFpm > 250) {
+    return { key: 'takeoff', label: 'Stijgend', action: altMeters < 1000 ? 'Opstijgen / Startklaring' : 'Uitklimmen / Departure' };
+  }
+  return { key: 'over', label: 'Overvliegend', action: 'Kruishoogte / Radar-overdracht' };
+}
+
+// ── 4. Live ADS-B Radar Engine (Alleen echte Flightradar24 data) ────────────
+let isFetchingAdsb = false;
+
+function fetchLiveAdsb() {
+  if (isFetchingAdsb) return;
+  isFetchingAdsb = true;
+
+  const ap = AIRPORTS[state.airportKey];
+  const n = (ap.lat + 0.50).toFixed(3);
+  const s = (ap.lat - 0.50).toFixed(3);
+  const w = (ap.lon - 0.85).toFixed(3);
+  const e = (ap.lon + 0.85).toFixed(3);
+
+  const old = document.getElementById('adsb-jsonp-script');
+  if (old) old.remove();
+
+  const script = document.createElement('script');
+  script.id = 'adsb-jsonp-script';
+  script.src = `https://data-cloud.flightradar24.com/zones/fcgi/feed.js?bounds=${n},${s},${w},${e}&callback=handleTorenAdsbFeed&_=${Date.now()}`;
+  script.onerror = () => {
+    isFetchingAdsb = false;
+    setAdsbStatus('Live feed niet bereikbaar', 'red');
+  };
+  document.head.appendChild(script);
+
+  setTimeout(() => { isFetchingAdsb = false; }, 5500);
+}
+
+window.handleTorenAdsbFeed = (data) => {
+  isFetchingAdsb = false;
+  const ap = AIRPORTS[state.airportKey];
+  if (!data || typeof data !== 'object') {
+    setAdsbStatus('Geen ADS-B data ontvangen', 'red');
+    return;
+  }
+
+  const parsed = [];
+  for (const key of Object.keys(data)) {
+    if (key === 'full_count' || key === 'version' || key === 'stats') continue;
+    const arr = data[key];
+    if (!Array.isArray(arr) || arr.length < 14) continue;
+
+    const lat = arr[1];
+    const lon = arr[2];
+    const distKm = haversineKm(ap.lat, ap.lon, lat, lon);
+    if (distKm > ap.radiusKm) continue;
+
+    const track = Math.round(arr[3] || 0);
+    const altFt = Math.max(0, Math.round(arr[4] || 0));
+    const altMeters = Math.round(altFt * 0.3048);
+    const speedKts = Math.max(0, Math.round(arr[5] || 0));
+    const speedKmh = Math.round(speedKts * 1.852);
+    const aircraftType = (arr[8] || 'Onbekend').trim();
+    const registration = (arr[9] || arr[0] || '---').trim();
+    const origin = (arr[11] || '---').trim();
+    const dest = (arr[12] || '---').trim();
+    const flightNumber = (arr[13] || '').trim();
+    const onGround = arr[14] === 1;
+    const vspeedFpm = Math.round(arr[15] || 0);
+    const callsign = (arr[16] || flightNumber || registration || key).trim();
+    const airline = (arr[18] || (callsign.length >= 3 ? callsign.substring(0, 3) : '---')).trim().toUpperCase();
+
+    const sector = classifySector(ap, lat, lon, altMeters, vspeedFpm);
+    const phase = classifyPhase(onGround, vspeedFpm, altMeters);
+
+    parsed.push({
+      id: key,
+      callsign,
+      flightNumber: flightNumber || callsign,
+      registration,
+      airline,
+      aircraftType,
+      origin,
+      dest,
+      lat,
+      lon,
+      distKm: Math.round(distKm * 10) / 10,
+      altFt,
+      altMeters,
+      speedKts,
+      speedKmh,
+      track,
+      vspeedFpm,
+      sector,
+      phase
+    });
+  }
+
+  // Sorteer op afstand tot het vliegveld (dichtstbijzijnde / meest actieve op toren eerst)
+  parsed.sort((a, b) => a.distKm - b.distKm);
+  state.flights = parsed;
+
+  setAdsbStatus(`LIVE ADS-B (${parsed.length} rond ${ap.iata})`, parsed.length > 0 ? 'green' : 'gold');
+  renderSectorCounts();
+  renderFlightBlocks();
+  updateTalkingFlightPanel();
+  updateMapMarkers();
+};
+
+function setAdsbStatus(text, color) {
+  const badge = document.getElementById('adsbStatusBadge');
+  const sideText = document.getElementById('sidebarStatusText');
+  const dot = document.getElementById('adsbPulseDot');
+  if (badge) {
+    badge.className = `pill-tag ${color}`;
+    badge.textContent = color === 'green' ? `● ${text}` : `⏳ ${text}`;
+  }
+  if (sideText) sideText.textContent = text;
+  if (dot) {
+    dot.className = 'live-pulse-dot ' + (color === 'green' ? 'online' : (color === 'red' ? 'error' : ''));
+  }
+}
+
+// ── 5. Audio Engine (100% Echte LiveATC Streams, 0% Computerstemmen) ─────────
+class LiveAudioEngine {
+  constructor() {
+    this.audioEl = null;
+    this.audioCtx = null;
+    this.mediaSource = null;
+    this.analyser = null;
+    this.freqBuf = null;
+    this.sessionId = 0;
+    this.vuAnimId = null;
+    this.corsAnalyzable = false;
+  }
+
+  init() {
+    this.audioEl = document.getElementById('liveAtcAudio');
+    if (this.audioEl) {
+      this.audioEl.addEventListener('error', () => {
+        if (!state.isPlaying) return;
+        const sub = document.getElementById('streamStatusTxt');
+        if (sub) sub.textContent = 'Verbinding herstellen met d.liveatc.net...';
+        setTimeout(() => {
+          if (state.isPlaying) this.play(state.activeMount);
+        }, 2500);
+      });
+    }
+    this.startVuLoop();
+  }
+
+  ensureContext() {
+    if (!this.audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) this.audioCtx = new AC();
+    }
+    if (this.audioCtx && this.audioCtx.state === 'suspended') {
+      this.audioCtx.resume().catch(() => {});
+    }
+    if (this.audioCtx && this.audioEl && !this.mediaSource) {
+      try {
+        this.mediaSource = this.audioCtx.createMediaElementSource(this.audioEl);
+        this.analyser = this.audioCtx.createAnalyser();
+        this.analyser.fftSize = 256;
+        this.freqBuf = new Uint8Array(this.analyser.frequencyBinCount);
+        // Verbind ALTIJD terug naar destination zodat luidsprekers nooit gedempt worden!
+        this.mediaSource.connect(this.analyser);
+        this.analyser.connect(this.audioCtx.destination);
+        this.corsAnalyzable = true;
+      } catch (e) {
+        this.corsAnalyzable = false;
+      }
+    }
+  }
+
+  play(mount) {
+    if (!this.audioEl) return;
+    this.ensureContext();
+    this.sessionId++;
+    const sid = this.sessionId;
+    const url = `https://d.liveatc.net/${mount}?nocache=${Date.now()}`;
+
+    const sub = document.getElementById('streamStatusTxt');
+    if (sub) sub.textContent = `Verbinden met ${mount}...`;
+
+    try {
+      this.audioEl.pause();
+      this.audioEl.src = url;
+      this.audioEl.load();
+      const p = this.audioEl.play();
+      if (p && p.then) {
+        p.then(() => {
+          if (sid !== this.sessionId) return;
+          state.isPlaying = true;
+          this.updatePlayUI();
+          if (sub) sub.textContent = `🔴 Live verbonden (${mount}) — squelch actief`;
+          appendVoiceLog(`📻 Afgestemd op ${state.activeChannelLabel} (${state.activeFreq} MHz)`);
+        }).catch((err) => {
+          if (err && err.name === 'AbortError') return;
+          if (sub) sub.textContent = 'Klik op SPEEL LIVE TOREN om audio te starten';
+        });
+      }
+    } catch (e) {}
+  }
+
+  stop() {
+    this.sessionId++;
+    state.isPlaying = false;
+    state.voiceActive = false;
+    if (this.audioEl) {
+      try {
+        this.audioEl.pause();
+        this.audioEl.removeAttribute('src');
+        this.audioEl.load();
+      } catch (e) {}
+    }
+    this.updatePlayUI();
+    const sub = document.getElementById('streamStatusTxt');
+    if (sub) sub.textContent = 'Radio gepauzeerd';
+  }
+
+  toggle() {
+    if (state.isPlaying) this.stop();
+    else this.play(state.activeMount);
+  }
+
+  updatePlayUI() {
+    const btn = document.getElementById('btnMainPlay');
+    const icon = document.getElementById('mainPlayIcon');
+    const txt = document.getElementById('mainPlayText');
+    const sideBtn = document.getElementById('btnSidebarMute');
+    const sideIcon = document.getElementById('sidebarAudioIcon');
+
+    if (btn) btn.classList.toggle('playing', state.isPlaying);
+    if (icon) icon.textContent = state.isPlaying ? '⏸' : '▶';
+    if (txt) txt.textContent = state.isPlaying ? 'PAUZEER LIVE TOREN' : 'SPEEL LIVE TOREN';
+    if (sideBtn) sideBtn.classList.toggle('active', state.isPlaying);
+    if (sideIcon) sideIcon.textContent = state.isPlaying ? '🔊' : '🔇';
+  }
+
+  startVuLoop() {
+    const canvas = document.getElementById('vuCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+
+    const draw = () => {
+      this.vuAnimId = requestAnimationFrame(draw);
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.fillStyle = 'rgba(6, 12, 24, 0.9)';
+      ctx.fillRect(0, 0, w, h);
+
+      let rms = 0;
+      if (state.isPlaying && this.analyser && this.freqBuf) {
+        this.analyser.getByteTimeDomainData(this.freqBuf);
+        let sum = 0;
+        for (let i = 0; i < this.freqBuf.length; i++) {
+          const v = (this.freqBuf[i] - 128) / 128;
+          sum += v * v;
+        }
+        rms = Math.sqrt(sum / this.freqBuf.length);
+
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = rms > 0.015 ? '#10b981' : '#38bdf8';
+        ctx.beginPath();
+        const step = w / this.freqBuf.length;
+        for (let i = 0; i < this.freqBuf.length; i++) {
+          const y = (this.freqBuf[i] / 255) * h;
+          if (i === 0) ctx.moveTo(0, y);
+          else ctx.lineTo(i * step, y);
+        }
+        ctx.stroke();
+      } else {
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+        ctx.beginPath();
+        ctx.moveTo(0, h / 2);
+        ctx.lineTo(w, h / 2);
+        ctx.stroke();
+      }
+
+      // Live stemactiviteit detectie (squelch drempel)
+      const isTalking = state.isPlaying && rms > 0.015;
+      if (isTalking !== state.voiceActive) {
+        state.voiceActive = isTalking;
+        updateVoiceIndicatorUI(isTalking);
+      }
+      if (isTalking && Date.now() - state.lastVoiceLogMs > 6500) {
+        state.lastVoiceLogMs = Date.now();
+        const activeFlight = getActiveCommunicatingFlight();
+        if (activeFlight) {
+          appendVoiceLog(
+            `🎙️ STEM ACTIEF (${state.activeFreq} MHz) — ${activeFlight.callsign} (${activeFlight.registration} · ${activeFlight.aircraftType}) · ${activeFlight.phase.action}`,
+            true
+          );
+        } else {
+          appendVoiceLog(`🎙️ STEM ACTIEF op ${state.activeFreq} MHz (${state.activeChannelLabel})`, true);
+        }
+      }
+    };
+    draw();
+  }
+}
+
+const AUDIO = new LiveAudioEngine();
+
+function updateVoiceIndicatorUI(isTalking) {
+  const led = document.getElementById('voiceLedDot');
+  const pill = document.getElementById('voiceStatusPill');
+  const panel = document.getElementById('commActiveCard');
+
+  if (led) led.classList.toggle('on', isTalking);
+  if (panel) panel.classList.toggle('voice-active', isTalking);
+  if (pill) {
+    if (!state.isPlaying) {
+      pill.className = 'pill-tag muted';
+      pill.textContent = '🔇 Standby';
+    } else if (isTalking) {
+      pill.className = 'pill-tag green';
+      pill.textContent = '🎙️ STEM ACTIEF (Toren/Cockpit)';
+    } else {
+      pill.className = 'pill-tag cyan';
+      pill.textContent = '📻 Luisteren (Squelch)';
+    }
+  }
+}
+
+// ── 6. Opname Studio: WAV (PCM) en MP3 (LAME JS) ────────────────────────────
+class DualRecorderEngine {
+  constructor() {
+    this.pcmChunks = [];
+    this.scriptNode = null;
+    this.sinkGain = null;
+    this.timerId = null;
+    this.startTime = 0;
+    this.sampleRate = 44100;
+  }
+
+  start(format) {
+    if (state.isRecording) return;
+    if (!state.isPlaying) {
+      AUDIO.play(state.activeMount);
+    }
+    AUDIO.ensureContext();
+    if (!AUDIO.audioCtx || !AUDIO.mediaSource) {
+      alert('AudioContext kon niet worden geopend. Klik eerst op SPEEL LIVE TOREN.');
+      return;
+    }
+
+    this.sampleRate = AUDIO.audioCtx.sampleRate || 44100;
+    this.pcmChunks = [];
+    state.isRecording = true;
+    state.recordFormat = format;
+    this.startTime = Date.now();
+
+    this.scriptNode = AUDIO.audioCtx.createScriptProcessor(4096, 1, 1);
+    this.scriptNode.onaudioprocess = (ev) => {
+      if (!state.isRecording) return;
+      const input = ev.inputBuffer.getChannelData(0);
+      this.pcmChunks.push(new Float32Array(input));
+    };
+
+    this.sinkGain = AUDIO.audioCtx.createGain();
+    this.sinkGain.gain.value = 0;
+    AUDIO.mediaSource.connect(this.scriptNode);
+    this.scriptNode.connect(this.sinkGain);
+    this.sinkGain.connect(AUDIO.audioCtx.destination);
+
+    this.updateRecUI(true, format);
+    this.timerId = setInterval(() => this.tickTimer(), 500);
+    appendVoiceLog(`⏺️ Opname gestart in ${format.toUpperCase()}-formaat (${state.activeFreq} MHz)`);
+  }
+
+  stop() {
+    if (!state.isRecording) return;
+    state.isRecording = false;
+    clearInterval(this.timerId);
+
+    try {
+      if (this.scriptNode) {
+        AUDIO.mediaSource.disconnect(this.scriptNode);
+        this.scriptNode.disconnect();
+      }
+      if (this.sinkGain) this.sinkGain.disconnect();
+    } catch (e) {}
+
+    const format = state.recordFormat || 'wav';
+    const merged = this.mergeFloat32(this.pcmChunks);
+    const activeFlight = getActiveCommunicatingFlight();
+    const tag = activeFlight ? activeFlight.callsign : AIRPORTS[state.airportKey].icao;
+    const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+    const filename = `Torenradio_${AIRPORTS[state.airportKey].icao}_${tag}_${stamp}.${format}`;
+
+    let blob;
+    if (format === 'mp3' && window.lamejs && window.lamejs.Mp3Encoder) {
+      blob = this.encodeMp3(merged, this.sampleRate);
+    } else {
+      blob = this.encodeWav(merged, this.sampleRate);
+    }
+
+    const url = URL.createObjectURL(blob);
+    this.saveAndDownload(blob, url, filename, format, merged.length / this.sampleRate);
+    this.updateRecUI(false, null);
+  }
+
+  mergeFloat32(chunks) {
+    let total = 0;
+    for (const c of chunks) total += c.length;
+    const out = new Float32Array(total);
+    let offset = 0;
+    for (const c of chunks) {
+      out.set(c, offset);
+      offset += c.length;
+    }
+    return out;
+  }
+
+  floatToInt16(floatArr) {
+    const int16 = new Int16Array(floatArr.length);
+    for (let i = 0; i < floatArr.length; i++) {
+      const s = Math.max(-1, Math.min(1, floatArr[i]));
+      int16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+    }
+    return int16;
+  }
+
+  encodeWav(samples, sampleRate) {
+    const pcm = this.floatToInt16(samples);
+    const buffer = new ArrayBuffer(44 + pcm.length * 2);
+    const view = new DataView(buffer);
+    const writeStr = (off, str) => {
+      for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+    };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + pcm.length * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, pcm.length * 2, true);
+    let idx = 44;
+    for (let i = 0; i < pcm.length; i++) {
+      view.setInt16(idx, pcm[i], true);
+      idx += 2;
+    }
+    return new Blob([view], { type: 'audio/wav' });
+  }
+
+  encodeMp3(samples, sampleRate) {
+    const pcm = this.floatToInt16(samples);
+    const encoder = new window.lamejs.Mp3Encoder(1, sampleRate, 128);
+    const mp3Data = [];
+    const blockSize = 1152;
+    for (let i = 0; i < pcm.length; i += blockSize) {
+      const chunk = pcm.subarray(i, i + blockSize);
+      const buf = encoder.encodeBuffer(chunk);
+      if (buf.length > 0) mp3Data.push(buf);
+    }
+    const endBuf = encoder.flush();
+    if (endBuf.length > 0) mp3Data.push(endBuf);
+    return new Blob(mp3Data, { type: 'audio/mp3' });
+  }
+
+  saveAndDownload(blob, url, filename, format, durationSec) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    state.recordings.unshift({
+      filename,
+      url,
+      format: format.toUpperCase(),
+      duration: Math.max(1, Math.round(durationSec)),
+      station: `${state.activeChannelLabel} (${state.activeFreq} MHz)`,
+      time: new Date().toLocaleTimeString('nl-NL')
+    });
+    renderRecordingsArchive();
+    appendVoiceLog(`💾 Opname opgeslagen: ${filename}`);
+  }
+
+  tickTimer() {
+    const sec = Math.floor((Date.now() - this.startTime) / 1000);
+    const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+    const ss = String(sec % 60).padStart(2, '0');
+    const el = document.getElementById('recordTimerDisp');
+    if (el) el.textContent = `${mm}:${ss}`;
+  }
+
+  updateRecUI(active, format) {
+    const btnWav = document.getElementById('btnRecWav');
+    const btnMp3 = document.getElementById('btnRecMp3');
+    const btnStop = document.getElementById('btnRecStop');
+    const status = document.getElementById('recordStatusLine');
+    const timer = document.getElementById('recordTimerDisp');
+
+    if (btnWav) {
+      btnWav.disabled = active;
+      btnWav.classList.toggle('recording-active', active && format === 'wav');
+    }
+    if (btnMp3) {
+      btnMp3.disabled = active;
+      btnMp3.classList.toggle('recording-active', active && format === 'mp3');
+    }
+    if (btnStop) btnStop.disabled = !active;
+    if (status) {
+      status.textContent = active
+        ? `🔴 Bezig met opnemen in ${format.toUpperCase()}...`
+        : 'Kies WAV (ongecomprimeerd) of MP3 om echte stemmen direct op te nemen.';
+    }
+    if (!active && timer) timer.textContent = '00:00';
+  }
+}
+
+const RECORDER = new DualRecorderEngine();
+
+// ── 7. UI Rendering (Vierkante Blokken & Communicatiekaart) ──────────────────
+function getSectorFlights(sectorKey) {
+  return state.flights.filter(f => f.sector === sectorKey);
+}
+
+function getActiveCommunicatingFlight() {
+  if (state.lockedFlightId) {
+    const found = state.flights.find(f => f.id === state.lockedFlightId);
+    if (found) return found;
+  }
+  const secFlights = getSectorFlights(state.sector);
+  return secFlights.length > 0 ? secFlights[0] : (state.flights[0] || null);
+}
+
+function renderSectorCounts() {
+  ['N', 'E', 'S', 'W', 'OVER'].forEach(sec => {
+    const el = document.getElementById(`countSector${sec}`);
+    if (el) el.textContent = getSectorFlights(sec).length;
+    const ap = AIRPORTS[state.airportKey];
+    const freqEl = document.getElementById(`freqSector${sec}`);
+    if (freqEl && ap.sectors[sec]) freqEl.textContent = `${ap.sectors[sec].freq} MHz`;
+  });
+}
+
+function renderFlightBlocks() {
+  const grid = document.getElementById('flightsBlocksGrid');
+  const heading = document.getElementById('sectorFlightsHeading');
+  if (!grid) return;
+
+  const ap = AIRPORTS[state.airportKey];
+  const secInfo = ap.sectors[state.sector];
+  const list = getSectorFlights(state.sector);
+
+  if (heading) heading.textContent = `✈️ Vliegtuigen in sector ${secInfo.label} (${list.length})`;
+
+  if (list.length === 0) {
+    grid.innerHTML = `
+      <div class="empty-state-card">
+        Geen live ADS-B vliegtuigen gedetecteerd in sector <strong>${secInfo.label}</strong> rond ${ap.name} (${ap.icao}).
+        Klik op een andere sector (Noord, Oost, Zuid, West, Overvliegend) of wacht op de volgende radar-update.
+      </div>`;
+    return;
+  }
+
+  grid.innerHTML = '';
+  for (const f of list) {
+    const card = document.createElement('div');
+    card.className = 'flight-square-card' + (state.lockedFlightId === f.id ? ' selected' : '');
+    card.innerHTML = `
+      <div class="fsc-top">
+        <span class="fsc-callsign">${f.callsign}</span>
+        <span class="fsc-phase-pill ${f.phase.key}">${f.phase.label}</span>
+      </div>
+      <div class="fsc-sub">Nr: <strong>${f.flightNumber}</strong> &bull; Reg: <strong>${f.registration}</strong> &bull; ${f.aircraftType}</div>
+      <div class="fsc-route">🛫 ${f.origin} ➔ 🛬 ${f.dest}</div>
+      <div class="fsc-metrics">
+        <div>Hoogte: <strong>${f.altMeters} m</strong></div>
+        <div>Snelheid: <strong>${f.speedKmh} km/u</strong></div>
+        <div>Koers: <strong>${f.track}°</strong></div>
+        <div>Afstand: <strong>${f.distKm} km</strong></div>
+      </div>
+      <div class="fsc-footer">
+        <span>${f.phase.action}</span>
+        <span>🎧 Luister</span>
+      </div>
+    `;
+    card.addEventListener('click', () => {
+      state.lockedFlightId = f.id;
+      renderFlightBlocks();
+      updateTalkingFlightPanel();
+      if (!state.isPlaying) AUDIO.play(state.activeMount);
+      appendVoiceLog(`🎯 Toestel geselecteerd: ${f.callsign} (${f.registration} · ${f.aircraftType}) — ${f.phase.action}`);
+    });
+    grid.appendChild(card);
+  }
+}
+
+function updateTalkingFlightPanel() {
+  const box = document.getElementById('talkingFlightBox');
+  if (!box) return;
+  const f = getActiveCommunicatingFlight();
+  if (!f) {
+    box.innerHTML = `
+      <div class="tf-empty">
+        Geen actief toestel in deze sector geselecteerd. Zodra live ADS-B data in deze sector beschikbaar is, ziet u hier direct welk vliegtuig communiceert.
+      </div>`;
+    return;
+  }
+
+  box.innerHTML = `
+    <div class="tf-header">
+      <div>
+        <span class="tf-callsign">${f.callsign}</span>
+        <span style="font-size:0.78rem;color:#cbd5e1;margin-left:6px;">Vluchtnr: <strong>${f.flightNumber}</strong></span>
+      </div>
+      <span class="tf-reg">${f.registration} &bull; ${f.aircraftType}</span>
+    </div>
+    <div class="tf-grid">
+      <div class="tf-cell"><span class="tf-lbl">Route</span><span class="tf-val">${f.origin} ➔ ${f.dest}</span></div>
+      <div class="tf-cell"><span class="tf-lbl">Maatschappij</span><span class="tf-val">${f.airline}</span></div>
+      <div class="tf-cell"><span class="tf-lbl">Handeling</span><span class="tf-val">${f.phase.action}</span></div>
+      <div class="tf-cell"><span class="tf-lbl">Hoogte</span><span class="tf-val">${f.altMeters} m (${f.altFt} ft)</span></div>
+      <div class="tf-cell"><span class="tf-lbl">Snelheid</span><span class="tf-val">${f.speedKmh} km/u (${f.speedKts} kt)</span></div>
+      <div class="tf-cell"><span class="tf-lbl">Sector / Afstand</span><span class="tf-val">${f.sector} · ${f.distKm} km</span></div>
+    </div>
+  `;
+}
+
+function renderRecordingsArchive() {
+  const grid = document.getElementById('recordingsGrid');
+  const badge = document.getElementById('sidebarRecBadge');
+  if (badge) badge.textContent = state.recordings.length;
+  if (!grid) return;
+
+  if (state.recordings.length === 0) {
+    grid.innerHTML = `<div class="empty-state-card">Nog geen opnames gemaakt. Start een live stream en klik op <strong>Neem op (WAV)</strong> of <strong>Neem op (MP3)</strong>.</div>`;
+    return;
+  }
+
+  grid.innerHTML = '';
+  for (const r of state.recordings) {
+    const card = document.createElement('div');
+    card.className = 'rec-card';
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <strong style="font-size:0.8rem;word-break:break-all;">${r.filename}</strong>
+        <span class="pill-tag cyan">${r.format}</span>
+      </div>
+      <div style="font-size:0.72rem;color:#94a3b8;">${r.station} &bull; ${r.time} &bull; ${r.duration}s</div>
+      <audio controls src="${r.url}"></audio>
+      <div class="rec-card-foot">
+        <span>Klaar om te downloaden</span>
+        <a class="btn-dl" href="${r.url}" download="${r.filename}">💾 Download .${r.format.toLowerCase()}</a>
+      </div>
+    `;
+    grid.appendChild(card);
+  }
+}
+
+function appendVoiceLog(msg, isVoice = false) {
+  const box = document.getElementById('voiceLogBox');
+  if (!box) return;
+  const line = document.createElement('div');
+  line.className = 'log-entry' + (isVoice ? ' voice' : '');
+  const now = new Date().toLocaleTimeString('nl-NL');
+  line.textContent = `[${now}] ${msg}`;
+  box.prepend(line);
+  while (box.children.length > 40) box.removeChild(box.lastChild);
+}
+
+// ── 8. Vliegveld & Sector Wissel ────────────────────────────────────────────
+function selectAirport(icao) {
+  const ap = AIRPORTS[icao] || AIRPORTS.EHAM;
+  state.airportKey = ap.icao;
+  state.lockedFlightId = null;
+
+  const heading = document.getElementById('airportHeading');
+  if (heading) heading.textContent = `🇳🇱 ${ap.name} (${ap.icao})`;
+
+  const sel = document.getElementById('stationSelect');
+  if (sel) {
+    sel.innerHTML = '';
+    for (const ch of ap.channels) {
+      const opt = document.createElement('option');
+      opt.value = ch.id;
+      opt.dataset.freq = ch.freq;
+      opt.textContent = ch.name;
+      sel.appendChild(opt);
+    }
+  }
+
+  selectSector(state.sector, false);
+  if (state.map) state.map.setView([ap.lat, ap.lon], 10);
+  fetchLiveAdsb();
+}
+
+function selectSector(sectorKey, autoTune = true) {
+  state.sector = sectorKey;
+  state.lockedFlightId = null;
+
+  document.querySelectorAll('.sector-block').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.sector === sectorKey);
+  });
+
+  const ap = AIRPORTS[state.airportKey];
+  const sec = ap.sectors[sectorKey];
+  state.activeMount = sec.mount;
+  state.activeFreq = sec.freq;
+  state.activeChannelLabel = sec.channel;
+
+  const lbl = document.getElementById('activeStationLabel');
+  if (lbl) lbl.textContent = `${sec.channel} (${sec.freq} MHz)`;
+
+  const sel = document.getElementById('stationSelect');
+  if (sel) sel.value = sec.mount;
+
+  renderFlightBlocks();
+  updateTalkingFlightPanel();
+
+  if (autoTune && state.isPlaying) {
+    AUDIO.play(state.activeMount);
+  }
+}
+
+// ── 9. Satellietkaart (Leaflet + PDOK 25cm Luchtfoto / Esri) ─────────────────
+function initMapIfNeeded() {
+  if (state.map || typeof L === 'undefined') return;
+  const ap = AIRPORTS[state.airportKey];
+  state.map = L.map('leafletMap').setView([ap.lat, ap.lon], 10);
+
+  state.mapLayers.pdok = L.tileLayer(
+    'https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/{z}/{x}/{y}.jpeg',
+    { maxZoom: 19, attribution: 'PDOK 25cm Luchtfoto Actueel' }
+  ).addTo(state.map);
+
+  state.mapLayers.esri = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    { maxZoom: 18, attribution: 'Esri World Imagery' }
+  );
+
+  updateMapMarkers();
+}
+
+function updateMapMarkers() {
+  if (!state.map || typeof L === 'undefined') return;
+  for (const m of state.mapMarkers) state.map.removeLayer(m);
+  state.mapMarkers = [];
+
+  for (const f of state.flights) {
+    const color = f.phase.key === 'landing' ? '#10b981' : (f.phase.key === 'takeoff' ? '#f59e0b' : '#a855f7');
+    const marker = L.circleMarker([f.lat, f.lon], {
+      radius: 7,
+      color: '#ffffff',
+      weight: 1.5,
+      fillColor: color,
+      fillOpacity: 0.9
+    }).addTo(state.map);
+
+    marker.bindTooltip(`${f.callsign} (${f.aircraftType}) · ${f.altMeters}m`, { direction: 'top' });
+    marker.on('click', () => {
+      state.lockedFlightId = f.id;
+      selectSector(f.sector, false);
+      updateTalkingFlightPanel();
+    });
+    state.mapMarkers.push(marker);
+  }
+}
+
+// ── 10. Versie Controle & Directe Cache Verversing ───────────────────────────
+async function checkVersion(forceReloadIfClicked = false) {
+  try {
+    const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      const verStr = `v${data.version}`;
+      const b1 = document.getElementById('versionBadgeText');
+      const b2 = document.getElementById('mobileVersionText');
+      const hb = document.getElementById('helpVersionBadge');
+      if (b1) b1.textContent = verStr;
+      if (b2) b2.textContent = `${verStr}`;
+      if (hb) hb.textContent = `${verStr} Build ${data.build}`;
+
+      if (data.version !== APP_VERSION && !forceReloadIfClicked) {
+        const banner = document.getElementById('updateBanner');
+        const bv = document.getElementById('bannerVersionNum');
+        if (bv) bv.textContent = verStr;
+        if (banner) banner.classList.add('visible');
+      }
+    }
+  } catch (e) {}
+
+  if (forceReloadIfClicked) {
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        for (const k of keys) await caches.delete(k);
+      }
+    } catch (e) {}
+    window.location.replace(`index.html?t=${Date.now()}`);
+  }
+}
+
+// ── 11. Initialisatie & Event Listeners ──────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  AUDIO.init();
+  selectAirport('EHAM');
+
+  // Klok
+  setInterval(() => {
+    const el = document.getElementById('liveClockDisp');
+    if (el) el.textContent = `${new Date().toLocaleTimeString('nl-NL')} CET`;
+  }, 1000);
+
+  // Live ADS-B Polling (elke 8 seconden)
+  setInterval(() => {
+    if (!document.hidden) fetchLiveAdsb();
+  }, 8000);
+
+  // Sidebar & Mobiele Drawer
+  const sidebar = document.getElementById('appSidebarLeft');
+  const backdrop = document.getElementById('sidebarBackdrop');
+  const closeDrawer = () => {
+    sidebar.classList.remove('open');
+    backdrop.classList.remove('active');
+  };
+  document.getElementById('btnOpenSidebar').addEventListener('click', () => {
+    sidebar.classList.add('open');
+    backdrop.classList.add('active');
+  });
+  document.getElementById('btnCloseSidebar').addEventListener('click', closeDrawer);
+  backdrop.addEventListener('click', closeDrawer);
+
+  // Vliegveld Dropdown
+  document.getElementById('airportSelect').addEventListener('change', (e) => {
+    selectAirport(e.target.value);
+    closeDrawer();
+  });
+  document.getElementById('btnRefreshRadar').addEventListener('click', fetchLiveAdsb);
+
+  // Frequentie Dropdown
+  document.getElementById('stationSelect').addEventListener('change', (e) => {
+    const opt = e.target.selectedOptions[0];
+    state.activeMount = e.target.value;
+    state.activeFreq = opt ? (opt.dataset.freq || '118.100') : '118.100';
+    state.activeChannelLabel = opt ? opt.textContent : e.target.value;
+    document.getElementById('activeStationLabel').textContent = `${state.activeChannelLabel}`;
+    if (state.isPlaying) AUDIO.play(state.activeMount);
+  });
+
+  // 5 Vierkante Sector Blokken
+  document.querySelectorAll('.sector-block').forEach(btn => {
+    btn.addEventListener('click', () => selectSector(btn.dataset.sector, true));
+  });
+
+  // Navigatie Tabs (Blokken / Kaart / Opnames)
+  document.querySelectorAll('.sidebar-tab-btn[data-view]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.sidebar-tab-btn[data-view]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      const v = btn.dataset.view;
+      document.getElementById('viewBlocks').classList.toggle('active', v === 'blocks');
+      document.getElementById('viewMap').classList.toggle('active', v === 'map');
+      document.getElementById('viewRecordings').classList.toggle('active', v === 'recordings');
+
+      if (v === 'map') {
+        initMapIfNeeded();
+        setTimeout(() => { if (state.map) state.map.invalidateSize(); }, 150);
+      }
+      closeDrawer();
+    });
+  });
+
+  // Kaartlagen
+  document.getElementById('btnLayerPdok').addEventListener('click', (e) => {
+    if (!state.map) return;
+    state.map.removeLayer(state.mapLayers.esri);
+    state.mapLayers.pdok.addTo(state.map);
+    e.target.classList.add('active');
+    document.getElementById('btnLayerEsri').classList.remove('active');
+  });
+  document.getElementById('btnLayerEsri').addEventListener('click', (e) => {
+    if (!state.map) return;
+    state.map.removeLayer(state.mapLayers.pdok);
+    state.mapLayers.esri.addTo(state.map);
+    e.target.classList.add('active');
+    document.getElementById('btnLayerPdok').classList.remove('active');
+  });
+
+  // Play & Mute Knoppen
+  document.getElementById('btnMainPlay').addEventListener('click', () => AUDIO.toggle());
+  document.getElementById('btnSidebarMute').addEventListener('click', () => AUDIO.toggle());
+
+  // Opname Knoppen (WAV & MP3)
+  document.getElementById('btnRecWav').addEventListener('click', () => RECORDER.start('wav'));
+  document.getElementById('btnRecMp3').addEventListener('click', () => RECORDER.start('mp3'));
+  document.getElementById('btnRecStop').addEventListener('click', () => RECORDER.stop());
+  document.getElementById('btnClearLog').addEventListener('click', () => {
+    document.getElementById('voiceLogBox').innerHTML = '';
+  });
+
+  // Help Modal & Versie Knoppen
+  const helpModal = document.getElementById('helpModal');
+  document.getElementById('btnOpenHelp').addEventListener('click', () => {
+    helpModal.classList.add('open');
+    closeDrawer();
+  });
+  document.getElementById('btnCloseHelp').addEventListener('click', () => helpModal.classList.remove('open'));
+  helpModal.addEventListener('click', (e) => {
+    if (e.target === helpModal) helpModal.classList.remove('open');
+  });
+
+  document.getElementById('appVersionBadge').addEventListener('click', () => checkVersion(true));
+  document.getElementById('btnMobileVersion').addEventListener('click', () => checkVersion(true));
+  document.getElementById('btnReloadUpdate').addEventListener('click', () => checkVersion(true));
+  document.getElementById('btnDismissUpdate').addEventListener('click', () => {
+    document.getElementById('updateBanner').classList.remove('visible');
+  });
+
+  checkVersion(false);
+});

@@ -1,0 +1,16 @@
+{
+  "name": "Torenradio – Live ATC & Vliegverkeer",
+  "short_name": "Torenradio",
+  "description": "Echte live stemmen tussen toren en cockpit per vliegveld en sector (Noord, Oost, Zuid, West, Overvliegend) met WAV & MP3 opname.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#090e1a",
+  "theme_color": "#001438",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "64x64 192x192 512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}

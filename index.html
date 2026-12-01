@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="nl">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>Torenradio — Echte Live ATC Stemmen &amp; Vliegverkeer per Vliegveld</title>
+  <meta name="description" content="Strakke live ATC-radio en vluchtradar op vliegveldniveau (Noord, Oost, Zuid, West, Overvliegend) met 100% echte stemmen, vliegtuigherkenning en WAV/MP3 opname.">
+  <meta name="theme-color" content="#001438">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="format-detection" content="telephone=no">
+
+  <!-- Leaflet voor Satellietkaart -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Lokale MP3 Encoder (LAME JS) -->
+  <script src="./lame.min.js"></script>
+
+  <link rel="stylesheet" href="./style.css?v=1.0.0">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+</head>
+
+<body>
+  <!-- Update Banner -->
+  <aside id="updateBanner" class="update-banner" role="alert" aria-live="assertive">
+    <div class="update-content">
+      <div class="update-info">
+        <span>🔔</span>
+        <span><strong>Nieuwe versie beschikbaar!</strong> Versie <code id="bannerVersionNum">v1.0.0</code> staat klaar.</span>
+      </div>
+      <div class="update-actions">
+        <button id="btnReloadUpdate" class="btn btn-primary" type="button">🚀 Direct Bijwerken</button>
+        <button id="btnDismissUpdate" class="btn btn-secondary" type="button">Later</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Mobiele Topbar (alleen zichtbaar op kleine schermen) -->
+  <header class="mobile-topbar">
+    <button id="btnOpenSidebar" class="mobile-menu-btn" type="button" aria-label="Open menu">☰</button>
+    <div class="mobile-brand">
+      <span class="ns-badge">ATC-RADAR</span>
+      <strong>&lt;torenradio&gt;</strong>
+    </div>
+    <button id="btnMobileVersion" class="app-version-badge" type="button" title="Ververs app">
+      <span id="mobileVersionText">v1.0.0</span> 🔄
+    </button>
+  </header>
+
+  <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+  <!-- HOOFDLAYOUT WRAPPER (Vaste linker zijbalk links, vierkante blokken rechts) -->
+  <div class="app-layout-wrapper">
+
+    <!-- VASTE LINKER SIDEBAR (Treinen-stijl) -->
+    <aside id="appSidebarLeft" class="app-sidebar-tabs" aria-label="Navigatie en vliegveldkeuze">
+
+      <!-- 1. Brand Logo & Gele Versieknop -->
+      <div class="sidebar-brand-header">
+        <div class="brand-box">
+          <div class="ns-badge">ATC-RADAR</div>
+          <h1 class="brand-heading">&lt;torenradio&gt;</h1>
+          <button id="appVersionBadge" class="app-version-badge" type="button"
+            title="Tik om direct cache te wissen en nieuwste versie te laden">
+            <span id="versionBadgeText">v1.0.0</span>
+            <span class="badge-refresh-icon">🔄</span>
+          </button>
+        </div>
+        <button id="btnCloseSidebar" class="sidebar-close-btn" type="button" aria-label="Sluit menu">✕</button>
+      </div>
+
+      <!-- 2. Vliegveldkiezer Dropdown in de sidebar -->
+      <div class="sidebar-traject-section">
+        <div class="sidebar-traject-header">
+          <span class="sidebar-label-tag">VLIEGVELD NIVEAU</span>
+          <button id="btnRefreshRadar" class="sidebar-mini-apply-btn" type="button" title="Ververs live ADS-B data">
+            <span>🔄</span>
+            <span>Ververs</span>
+          </button>
+        </div>
+        <div class="traject-dropdown-container">
+          <select id="airportSelect" class="traject-select-dropdown" aria-label="Kies vliegveld">
+            <option value="EHAM" selected>🇳🇱 EHAM — Amsterdam Schiphol</option>
+            <option value="EHRD">🇳🇱 EHRD — Rotterdam The Hague</option>
+            <option value="EHEH">🇳🇱 EHEH — Eindhoven Airport</option>
+            <option value="EHBK">🇳🇱 EHBK — Maastricht Aachen</option>
+            <option value="EHGG">🇳🇱 EHGG — Groningen Eelde</option>
+            <option value="EHLE">🇳🇱 EHLE — Lelystad Airport</option>
+            <option value="EHTE">🇳🇱 EHTE — Teuge Airport</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 3. Verticale Navigatietabs Links -->
+      <nav class="sidebar-tabs-list" aria-label="Hoofdnavigatie">
+
+        <div class="sidebar-group-title">
+          <span class="group-dot"></span>
+          <span>TOREN &amp; SECTORS</span>
+        </div>
+
+        <button id="btnTabBlocks" class="sidebar-tab-btn active" data-view="blocks" type="button">
+          <span class="tab-icon">📡</span>
+          <div class="tab-text-box">
+            <span class="tab-primary-text">Toren &amp; Blokken</span>
+            <span class="tab-secondary-text">Stemmen &amp; sectoren</span>
+          </div>
+          <span class="tab-pill">Live</span>
+        </button>
+
+        <button id="btnTabMap" class="sidebar-tab-btn" data-view="map" type="button">
+          <span class="tab-icon">🛰️</span>
+          <div class="tab-text-box">
+            <span class="tab-primary-text">Satellietkaart</span>
+            <span class="tab-secondary-text">25cm PDOK luchtfoto</span>
+          </div>
+          <span class="tab-pill">Kaart</span>
+        </button>
+
+        <button id="btnTabRecordings" class="sidebar-tab-btn" data-view="recordings" type="button">
+          <span class="tab-icon">🎙️</span>
+          <div class="tab-text-box">
+            <span class="tab-primary-text">Opnames</span>
+            <span class="tab-secondary-text">WAV &amp; MP3 archief</span>
+          </div>
+          <span id="sidebarRecBadge" class="tab-pill tab-pill-red">0</span>
+        </button>
+
+        <div class="sidebar-group-title">
+          <span class="group-dot dot-green"></span>
+          <span>FREQUENTIE KANAAL</span>
+        </div>
+
+        <div class="sidebar-freq-wrap">
+          <select id="stationSelect" class="traject-select-dropdown" aria-label="Kies torenfrequentie">
+            <!-- Dynamisch gevuld op basis van gekozen vliegveld -->
+          </select>
+        </div>
+
+        <div class="sidebar-group-title">
+          <span class="group-dot dot-orange"></span>
+          <span>INFORMATIE</span>
+        </div>
+
+        <button id="btnOpenHelp" class="sidebar-tab-btn" type="button">
+          <span class="tab-icon">💡</span>
+          <div class="tab-text-box">
+            <span class="tab-primary-text">Handleiding</span>
+            <span class="tab-secondary-text">Randvoorwaarden &amp; info</span>
+          </div>
+          <span class="tab-pill tab-pill-green">Help</span>
+        </button>
+      </nav>
+
+      <!-- 4. Sidebar Footer met Live Status -->
+      <div class="sidebar-tabs-footer">
+        <div class="sidebar-footer-live">
+          <span id="adsbPulseDot" class="live-pulse-dot">●</span>
+          <span id="sidebarStatusText">ADS-B Verbinden...</span>
+        </div>
+        <button id="btnSidebarMute" class="sidebar-audio-btn" type="button" title="Radio Start/Stop">
+          <span id="sidebarAudioIcon">🔇</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- HOOFDINHOUD RECHTS -->
+    <main class="app-main-viewport">
+
+      <!-- VIEW 1: TOREN & VIERKANTE BLOKKEN -->
+      <section id="viewBlocks" class="main-view active">
+
+        <!-- Koptekst Vliegveld -->
+        <div class="airport-header-bar">
+          <div class="airport-title-group">
+            <h2 id="airportHeading" class="corridor-title">🇳🇱 Amsterdam Schiphol (EHAM)</h2>
+            <div class="corridor-info-sub">
+              <span id="adsbStatusBadge" class="pill-tag gold">⏳ Wachten op live ADS-B…</span>
+              <span id="liveClockDisp" class="mono-clock">00:00:00 CET</span>
+            </div>
+          </div>
+          <div class="airport-controls-group">
+            <button id="btnMainPlay" class="btn-play-live" type="button">
+              <span id="mainPlayIcon">▶</span>
+              <span id="mainPlayText">SPEEL LIVE TOREN</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 5 VIERKANTE SECTOR BLOKKEN (Noord, Oost, Zuid, West, Overvliegend) -->
+        <div class="sector-blocks-grid" role="toolbar" aria-label="Sectoren rondom vliegveld">
+          <button class="sector-block active" data-sector="N" type="button">
+            <div class="sector-block-top">
+              <span class="sector-dir-icon">⬆️</span>
+              <span id="countSectorN" class="sector-count-pill">0</span>
+            </div>
+            <div class="sector-block-name">NOORD</div>
+            <div id="freqSectorN" class="sector-block-freq">119.050 MHz</div>
+          </button>
+
+          <button class="sector-block" data-sector="E" type="button">
+            <div class="sector-block-top">
+              <span class="sector-dir-icon">➡️</span>
+              <span id="countSectorE" class="sector-count-pill">0</span>
+            </div>
+            <div class="sector-block-name">OOST</div>
+            <div id="freqSectorE" class="sector-block-freq">121.200 MHz</div>
+          </button>
+
+          <button class="sector-block" data-sector="S" type="button">
+            <div class="sector-block-top">
+              <span class="sector-dir-icon">⬇️</span>
+              <span id="countSectorS" class="sector-count-pill">0</span>
+            </div>
+            <div class="sector-block-name">ZUID</div>
+            <div id="freqSectorS" class="sector-block-freq">118.100 MHz</div>
+          </button>
+
+          <button class="sector-block" data-sector="W" type="button">
+            <div class="sector-block-top">
+              <span class="sector-dir-icon">⬅️</span>
+              <span id="countSectorW" class="sector-count-pill">0</span>
+            </div>
+            <div class="sector-block-name">WEST</div>
+            <div id="freqSectorW" class="sector-block-freq">118.275 MHz</div>
+          </button>
+
+          <button class="sector-block" data-sector="OVER" type="button">
+            <div class="sector-block-top">
+              <span class="sector-dir-icon">✈️</span>
+              <span id="countSectorOVER" class="sector-count-pill">0</span>
+            </div>
+            <div class="sector-block-name">OVERVLIEGEND</div>
+            <div id="freqSectorOVER" class="sector-block-freq">124.300 MHz</div>
+          </button>
+        </div>
+
+        <!-- LIVE STEMMEN, COMMUNICEREND VLIEGTUIG & WAV/MP3 OPNAME BLOKKEN -->
+        <div class="comm-studio-grid">
+
+          <!-- BLOK A: Live Stemactiviteit & Welk Vliegtuig Communiceert -->
+          <div id="commActiveCard" class="square-panel comm-panel">
+            <div class="panel-head-row">
+              <div class="panel-title-wrap">
+                <span id="voiceLedDot" class="voice-led"></span>
+                <h3 class="panel-title">TOREN ⇄ COCKPIT COMMUNICATIE</h3>
+              </div>
+              <span id="voiceStatusPill" class="pill-tag muted">🔇 Standby</span>
+            </div>
+
+            <div class="station-info-strip">
+              <span id="activeStationLabel" class="mono-cyan">Schiphol Approach Noord (119.050 MHz)</span>
+              <span id="streamStatusTxt" class="stream-sub">Klik op SPEEL LIVE TOREN</span>
+            </div>
+
+            <!-- Live Audio VU Meter -->
+            <div class="vu-meter-wrap">
+              <canvas id="vuCanvas" width="420" height="32"></canvas>
+            </div>
+
+            <!-- Communicerend Vliegtuig Detailblok (Wordt direct gemarkeerd als stemmen actief zijn) -->
+            <div id="talkingFlightBox" class="talking-flight-box">
+              <div class="tf-empty">
+                Selecteer een vliegtuigblok of start de live radio. Zodra er stemmen op de frequentie zijn, toont dit blok welk vliegtuig in deze sector actief is.
+              </div>
+            </div>
+          </div>
+
+          <!-- BLOK B: Opname Studio (WAV & MP3) + Stemmen Log -->
+          <div class="square-panel record-panel">
+            <div class="panel-head-row">
+              <h3 class="panel-title">🎙️ OPNAME STUDIO (WAV &amp; MP3)</h3>
+              <span id="recordTimerDisp" class="rec-timer">00:00</span>
+            </div>
+
+            <div class="record-buttons-row">
+              <button id="btnRecWav" class="btn-rec wav" type="button">
+                <span>⏺️</span>
+                <span>Neem op (WAV)</span>
+              </button>
+              <button id="btnRecMp3" class="btn-rec mp3" type="button">
+                <span>⏺️</span>
+                <span>Neem op (MP3)</span>
+              </button>
+              <button id="btnRecStop" class="btn-rec stop" type="button" disabled>
+                <span>⏹️</span>
+                <span>Stop &amp; Opslaan</span>
+              </button>
+            </div>
+
+            <div id="recordStatusLine" class="record-status-line">
+              Kies WAV (ongecomprimeerd) of MP3 om echte stemmen direct op te nemen.
+            </div>
+
+            <div class="voice-log-header">
+              <span>📋 LIVE STEM- &amp; HANDELINGSLOG</span>
+              <button id="btnClearLog" class="btn-mini-clear" type="button">Wis</button>
+            </div>
+            <div id="voiceLogBox" class="voice-log-box">
+              <div class="log-entry">⏳ Systeem gereed. 100% echte LiveATC stemmen, 0% computerstemmen.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIERKANTE VLIEGTUIG-BLOKKEN IN DE GEKOZEN SECTOR -->
+        <div class="flights-section-header">
+          <h3 id="sectorFlightsHeading" class="section-heading">✈️ Vliegtuigen in sector NOORD</h3>
+          <span id="sectorFlightsMeta" class="section-meta">Alleen live ADS-B toestellen rondom het gekozen vliegveld</span>
+        </div>
+
+        <div id="flightsBlocksGrid" class="flights-blocks-grid">
+          <!-- Dynamisch gevuld met strakke vierkante vliegtuig-blokken -->
+        </div>
+      </section>
+
+      <!-- VIEW 2: SATELLIETKAART (PDOK 25cm / Esri) -->
+      <section id="viewMap" class="main-view">
+        <div class="map-toolbar">
+          <span id="mapInfoLabel" class="mono-cyan">🛰️ Live Satellietkaart rond gekozen vliegveld</span>
+          <div class="map-layer-btns">
+            <button id="btnLayerPdok" class="btn-layer active" type="button">PDOK 25cm NL</button>
+            <button id="btnLayerEsri" class="btn-layer" type="button">Esri Satelliet</button>
+          </div>
+        </div>
+        <div id="leafletMap" class="leaflet-map-container"></div>
+      </section>
+
+      <!-- VIEW 3: OPNAMES ARCHIEF (WAV & MP3) -->
+      <section id="viewRecordings" class="main-view">
+        <div class="airport-header-bar">
+          <div>
+            <h2 class="corridor-title">🎙️ Opgenomen Gesprekken (WAV &amp; MP3)</h2>
+            <div class="corridor-info-sub">Speel direct terug of download naar uw apparaat</div>
+          </div>
+        </div>
+        <div id="recordingsGrid" class="recordings-grid">
+          <div class="empty-state-card">Nog geen opnames gemaakt. Start een live stream en klik op <strong>Neem op (WAV)</strong> of <strong>Neem op (MP3)</strong>.</div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Verborgen HTML5 Audio Element voor CORS-veilige live Icecast stream -->
+  <audio id="liveAtcAudio" preload="none" crossorigin="anonymous"></audio>
+
+  <!-- HELP & RANDVOORWAARDEN MODAL -->
+  <div id="helpModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="helpModalTitle">💡 Torenradio — Handleiding &amp; Randvoorwaarden</h2>
+          <div class="modal-ver-row">
+            <span id="helpVersionBadge" class="pill-tag cyan">v1.0.0 Build 1</span>
+            <span class="pill-tag green">✓ Altijd Actueel</span>
+          </div>
+        </div>
+        <button id="btnCloseHelp" class="btn-close-modal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="help-block">
+          <h4>1. 100% Echte Stemmen &amp; Handelingen</h4>
+          <p>Geen computerstemmen (geen SpeechSynthesis) en geen vooraf opgenomen bandjes. Alle audio komt realtime uit actieve LiveATC-streams (<code>d.liveatc.net</code>) tussen verkeerstoren en cockpit.</p>
+        </div>
+        <div class="help-block">
+          <h4>2. Alleen op Vliegveldniveau (Noord, Oost, Zuid, West, Overvliegend)</h4>
+          <p>Kies links uw vliegveld (zoals Schiphol, Rotterdam, Eindhoven, Maastricht, Eelde, Lelystad of Teuge) en klik op een van de 5 vierkante sectorblokken. De radar filtert direct op die sector en stemt de radio af.</p>
+        </div>
+        <div class="help-block">
+          <h4>3. Live Vliegtuigherkenning bij Stemactiviteit</h4>
+          <p>Zodra er stemmen op de frequentie worden gedetecteerd, licht de communicatiekaart op en toont welk toestel (vluchtnummer, callsign, registratie, toesteltype, route, hoogte, snelheid en actuele handeling) in die sector actief is.</p>
+        </div>
+        <div class="help-block">
+          <h4>4. Opnemen in WAV &amp; MP3</h4>
+          <p>Klik tijdens het luisteren op <strong>Neem op (WAV)</strong> of <strong>Neem op (MP3)</strong>. Na het stoppen wordt het bestand direct gedownload en bewaard in het tabblad <em>Opnames</em>.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js?v=1.0.0"></script>
+</body>
+
+</html>
