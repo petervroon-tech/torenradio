@@ -343,6 +343,7 @@ class LiveAudioEngine {
     this.safariRms = 0;
     this.safariRmsAt = 0;
     this.safariWave = null;
+    this.noiseFloor = 0.015;
   }
 
   init() {
@@ -399,6 +400,7 @@ class LiveAudioEngine {
     this.safariRms = 0;
     this.safariRmsAt = 0;
     this.safariWave = null;
+    this.noiseFloor = 0.015;
   }
 
   async startSafariAnalyser(mount, sid) {
@@ -575,7 +577,7 @@ class LiveAudioEngine {
 
       const nowMs = Date.now();
       let rms = 0;
-      const usingSafariStream = state.isPlaying && !this.hasAnalyser && this.safariRmsAt > 0 && (nowMs - this.safariRmsAt < 2500);
+      const usingSafariStream = state.isPlaying && !this.hasAnalyser && this.safariRmsAt > 0 && (nowMs - this.safariRmsAt < 1200);
 
       if (state.isPlaying && this.hasAnalyser && this.analyser && this.freqBuf) {
         this.analyser.getByteTimeDomainData(this.freqBuf);
@@ -589,11 +591,20 @@ class LiveAudioEngine {
         rms = this.safariRms;
       }
 
-      // Alleen echte gedetecteerde spraak laat de rode spraakindicator oplichten
-      if (state.isPlaying && rms > 0.006 && rms < 0.95) {
+      // Adaptieve ruisdrempel zodat VHF-achtergrondruis niet continu rood blijft,
+      // maar echte toren/cockpit-spraak direct oplicht.
+      if (state.isPlaying && rms > 0 && rms < 0.95) {
+        if (rms < this.noiseFloor) {
+          this.noiseFloor = this.noiseFloor * 0.85 + rms * 0.15;
+        } else {
+          this.noiseFloor = Math.min(0.035, this.noiseFloor * 0.994 + rms * 0.006);
+        }
+      }
+      const speechThreshold = Math.max(0.032, this.noiseFloor * 2.4);
+      if (state.isPlaying && rms > speechThreshold && rms < 0.95) {
         this.lastTalkMs = nowMs;
       }
-      const isTalking = state.isPlaying && Boolean(this.lastTalkMs && nowMs - this.lastTalkMs < 1600);
+      const isTalking = state.isPlaying && Boolean(this.lastTalkMs && nowMs - this.lastTalkMs < 900);
 
       if (state.isPlaying && this.hasAnalyser && this.freqBuf) {
         ctx.lineWidth = 2;
