@@ -501,7 +501,11 @@ class LiveAudioEngine {
           this.playStartedAt = Date.now();
           this.ensureContext();
           if (!this.hasAnalyser) {
-            this.startSafariAnalyser(mount, sid);
+            setTimeout(() => {
+              if (sid === this.sessionId && state.isPlaying) {
+                this.startSafariAnalyser(mount, sid);
+              }
+            }, 1500);
           }
           this.updatePlayUI();
           updateVoiceIndicatorUI(false);
