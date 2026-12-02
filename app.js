@@ -345,6 +345,7 @@ window.handleFollowNlFeed = (data) => {
     state.followFlightData = updated;
     state.followLeftAirspace = false;
     syncFollowFrequency(updated);
+    renderFlightBlocks();
     updateTalkingFlightPanel(false);
     updateVoiceIndicatorUI(state.voiceActive);
     if (state.map) updateMapMarkers();
@@ -352,6 +353,7 @@ window.handleFollowNlFeed = (data) => {
     state.followLeftAirspace = true;
     const name = state.followFlightData ? state.followFlightData.callsign : state.followFlightId;
     appendVoiceLog(`🛫 ${name} heeft het Nederlandse luchtruim verlaten.`, true);
+    renderFlightBlocks();
     updateTalkingFlightPanel(true);
   }
 };
@@ -1155,10 +1157,15 @@ function renderFlightBlocks() {
   const ap = AIRPORTS[state.airportKey];
   const secInfo = ap.sectors[state.sector];
   const list = getSectorFlights(state.sector);
+  let displayList = [...list];
+  if (state.followFlightId && state.followFlightData) {
+    displayList = displayList.filter(x => x.id !== state.followFlightId);
+    displayList.unshift(state.followFlightData);
+  }
 
   if (heading) heading.textContent = `✈️ Vliegtuigen in sector ${secInfo.label} (${list.length})`;
 
-  if (list.length === 0) {
+  if (displayList.length === 0) {
     grid.innerHTML = `
       <div class="empty-state-card">
         Geen live ADS-B vliegtuigen gedetecteerd in sector <strong>${secInfo.label}</strong> rond ${ap.name} (${ap.icao}).
@@ -1171,7 +1178,7 @@ function renderFlightBlocks() {
   const activeId = activeFlight ? activeFlight.id : null;
 
   grid.innerHTML = '';
-  for (const f of list) {
+  for (const f of displayList) {
     const isSelected = state.lockedFlightId === f.id;
     const isTarget = Boolean(activeId && f.id === activeId);
     const isTalking = state.voiceActive && isTarget;
