@@ -409,23 +409,25 @@ class LiveAudioEngine {
         merged.set(value, buf.length);
         buf = merged;
 
-        if (buf.length >= 6144) {
-          let syncIdx = -1;
+        if (buf.length >= 1200) {
+          const isSync = (i) => (
+            buf[i] === 0xFF &&
+            (buf[i + 1] & 0xE6) === 0xE2 &&
+            (buf[i + 2] & 0xF0) !== 0xF0 &&
+            (buf[i + 2] & 0xF0) !== 0x00 &&
+            (buf[i + 2] & 0x0C) !== 0x0C
+          );
+          let firstSync = -1;
+          let lastSync = -1;
           for (let i = 0; i < buf.length - 3; i++) {
-            if (
-              buf[i] === 0xFF &&
-              (buf[i + 1] & 0xE6) === 0xE2 &&
-              (buf[i + 2] & 0xF0) !== 0xF0 &&
-              (buf[i + 2] & 0xF0) !== 0x00 &&
-              (buf[i + 2] & 0x0C) !== 0x0C
-            ) {
-              syncIdx = i;
-              break;
+            if (isSync(i)) {
+              if (firstSync < 0) firstSync = i;
+              lastSync = i;
             }
           }
-          if (syncIdx >= 0 && buf.length - syncIdx >= 4096) {
-            const sliceCopy = buf.slice(syncIdx).buffer;
-            buf = new Uint8Array(0);
+          if (firstSync >= 0 && lastSync > firstSync && (lastSync - firstSync) >= 700) {
+            const sliceCopy = buf.slice(firstSync, lastSync).buffer;
+            buf = buf.slice(lastSync);
             try {
               const decoded = await this.audioCtx.decodeAudioData(sliceCopy);
               if (sid !== this.sessionId || !state.isPlaying) break;
@@ -490,7 +492,7 @@ class LiveAudioEngine {
               if (sid === this.sessionId && state.isPlaying) {
                 this.startSafariAnalyser(mount, sid);
               }
-            }, 1500);
+            }, 500);
           }
           this.updatePlayUI();
           updateVoiceIndicatorUI(false);
@@ -560,7 +562,7 @@ class LiveAudioEngine {
 
       const nowMs = Date.now();
       let rms = 0;
-      const usingSafariStream = state.isPlaying && !this.hasAnalyser && this.safariRmsAt > 0 && (nowMs - this.safariRmsAt < 1200);
+      const usingSafariStream = state.isPlaying && !this.hasAnalyser && this.safariRmsAt > 0 && (nowMs - this.safariRmsAt < 2500);
 
       if (state.isPlaying && this.hasAnalyser && this.analyser && this.freqBuf) {
         this.analyser.getByteTimeDomainData(this.freqBuf);
@@ -583,11 +585,11 @@ class LiveAudioEngine {
           this.noiseFloor = Math.min(0.035, this.noiseFloor * 0.994 + rms * 0.006);
         }
       }
-      const speechThreshold = Math.max(0.018, this.noiseFloor * 2.0);
+      const speechThreshold = Math.max(0.012, this.noiseFloor * 1.8);
       if (state.isPlaying && rms > speechThreshold && rms < 0.95) {
         this.lastTalkMs = nowMs;
       }
-      const isTalking = state.isPlaying && Boolean(this.lastTalkMs && nowMs - this.lastTalkMs < 1100);
+      const isTalking = state.isPlaying && Boolean(this.lastTalkMs && nowMs - this.lastTalkMs < 1400);
 
       if (state.isPlaying && this.hasAnalyser && this.freqBuf) {
         ctx.lineWidth = 2;
