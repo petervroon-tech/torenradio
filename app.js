@@ -339,6 +339,10 @@ class LiveAudioEngine {
     this.lastTalkMs = 0;
     this.playStartedAt = 0;
     this.hasAnalyser = false;
+    this.safariAbort = null;
+    this.safariRms = 0;
+    this.safariRmsAt = 0;
+    this.safariWave = null;
   }
 
   init() {
@@ -387,8 +391,87 @@ class LiveAudioEngine {
     }
   }
 
+  stopSafariAnalyser() {
+    if (this.safariAbort) {
+      try { this.safariAbort.abort(); } catch (e) {}
+      this.safariAbort = null;
+    }
+    this.safariRms = 0;
+    this.safariRmsAt = 0;
+    this.safariWave = null;
+  }
+
+  async startSafariAnalyser(mount, sid) {
+    this.stopSafariAnalyser();
+    if (!this.audioCtx) return;
+    const ctrl = new AbortController();
+    this.safariAbort = ctrl;
+    const url = `https://d.liveatc.net/${mount}?nocache=${Date.now()}_vu`;
+
+    try {
+      const resp = await fetch(url, { signal: ctrl.signal });
+      if (!resp.ok || !resp.body) return;
+      const reader = resp.body.getReader();
+      let buf = new Uint8Array(0);
+
+      while (state.isPlaying && sid === this.sessionId && !ctrl.signal.aborted) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value || value.length === 0) continue;
+
+        const merged = new Uint8Array(buf.length + value.length);
+        merged.set(buf, 0);
+        merged.set(value, buf.length);
+        buf = merged;
+
+        if (buf.length >= 6144) {
+          let syncIdx = -1;
+          for (let i = 0; i < buf.length - 2; i++) {
+            if (buf[i] === 0xFF && (buf[i + 1] & 0xE0) === 0xE0) {
+              syncIdx = i;
+              break;
+            }
+          }
+          if (syncIdx >= 0 && buf.length - syncIdx >= 4096) {
+            const sliceCopy = buf.slice(syncIdx).buffer;
+            buf = new Uint8Array(0);
+            try {
+              const decoded = await this.audioCtx.decodeAudioData(sliceCopy);
+              if (sid !== this.sessionId || !state.isPlaying) break;
+              const ch = decoded.getChannelData(0);
+              if (ch && ch.length > 0) {
+                let sum = 0;
+                const bins = 64;
+                const step = Math.max(1, Math.floor(ch.length / bins));
+                const wave = new Float32Array(bins);
+                for (let b = 0; b < bins; b++) {
+                  const idx = Math.min(ch.length - 1, b * step);
+                  wave[b] = ch[idx];
+                }
+                for (let i = 0; i < ch.length; i++) {
+                  sum += ch[i] * ch[i];
+                }
+                this.safariRms = Math.sqrt(sum / ch.length);
+                this.safariRmsAt = Date.now();
+                this.safariWave = wave;
+              }
+            } catch (e) {
+              // Onvolledig MP3-frame overslaan en volgende chunk afwachten
+            }
+          } else if (buf.length > 32768) {
+            buf = new Uint8Array(0);
+          }
+        }
+      }
+    } catch (e) {
+      // AbortError of netwerkonderbreking bij zenderwissel/stop
+    }
+  }
+
   play(mount) {
     if (!this.audioEl) return;
+    this.ensureContext();
+    this.stopSafariAnalyser();
     this.sessionId++;
     const sid = this.sessionId;
     const url = `https://d.liveatc.net/${mount}?nocache=${Date.now()}`;
@@ -409,6 +492,9 @@ class LiveAudioEngine {
           state.isPlaying = true;
           this.playStartedAt = Date.now();
           this.ensureContext();
+          if (!this.hasAnalyser) {
+            this.startSafariAnalyser(mount, sid);
+          }
           this.updatePlayUI();
           updateVoiceIndicatorUI(false);
           if (sub) sub.textContent = `🔴 Live verbonden (${mount}) — direct geluid actief`;
@@ -427,6 +513,7 @@ class LiveAudioEngine {
     state.voiceActive = false;
     this.lastTalkMs = 0;
     this.playStartedAt = 0;
+    this.stopSafariAnalyser();
     updateVoiceIndicatorUI(false);
     if (this.audioEl) {
       try {
@@ -473,6 +560,8 @@ class LiveAudioEngine {
 
       const nowMs = Date.now();
       let rms = 0;
+      const usingSafariStream = state.isPlaying && !this.hasAnalyser && this.safariRmsAt > 0 && (nowMs - this.safariRmsAt < 2500);
+
       if (state.isPlaying && this.hasAnalyser && this.analyser && this.freqBuf) {
         this.analyser.getByteTimeDomainData(this.freqBuf);
         let sum = 0;
@@ -481,13 +570,15 @@ class LiveAudioEngine {
           sum += v * v;
         }
         rms = Math.sqrt(sum / this.freqBuf.length);
+      } else if (usingSafariStream) {
+        rms = this.safariRms;
       }
 
-      // Alleen echte gedetecteerde spraak laat de rode spraakindicator oplichten (geen nep-timer!)
-      if (state.isPlaying && this.hasAnalyser && rms > 0.008 && rms < 0.95) {
+      // Alleen echte gedetecteerde spraak laat de rode spraakindicator oplichten
+      if (state.isPlaying && rms > 0.006 && rms < 0.95) {
         this.lastTalkMs = nowMs;
       }
-      const isTalking = state.isPlaying && this.hasAnalyser && Boolean(this.lastTalkMs && nowMs - this.lastTalkMs < 1500);
+      const isTalking = state.isPlaying && Boolean(this.lastTalkMs && nowMs - this.lastTalkMs < 1600);
 
       if (state.isPlaying && this.hasAnalyser && this.freqBuf) {
         ctx.lineWidth = 2;
@@ -500,10 +591,21 @@ class LiveAudioEngine {
           else ctx.lineTo(i * step, y);
         }
         ctx.stroke();
+      } else if (usingSafariStream && this.safariWave) {
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = isTalking ? '#ef4444' : '#38bdf8';
+        ctx.beginPath();
+        const step = w / this.safariWave.length;
+        for (let i = 0; i < this.safariWave.length; i++) {
+          const y = (h / 2) + (this.safariWave[i] * h * 1.4);
+          if (i === 0) ctx.moveTo(0, y);
+          else ctx.lineTo(i * step, y);
+        }
+        ctx.stroke();
       } else if (state.isPlaying) {
-        // Safari/iOS: directe native stream speelt zonder analyser; toon rustige live draaggolf
+        // Wachtend op eerste gedecodeerde audioframe
         ctx.lineWidth = 1.5;
-        ctx.strokeStyle = '#38bdf8';
+        ctx.strokeStyle = isTalking ? '#ef4444' : '#38bdf8';
         ctx.beginPath();
         for (let x = 0; x <= w; x += 6) {
           const y = (h / 2) + Math.sin((x * 0.06) + (nowMs * 0.006)) * (h * 0.12);
