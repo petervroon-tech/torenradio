@@ -345,6 +345,8 @@ class LiveAudioEngine {
     this.safariWave = null;
     this.noiseFloor = 0.014;
     this.speechStreak = 0;
+    this.hadSilenceGap = true;
+    this.pendingNewComm = false;
   }
 
   init() {
@@ -386,6 +388,8 @@ class LiveAudioEngine {
     this.safariWave = null;
     this.noiseFloor = 0.014;
     this.speechStreak = 0;
+    this.hadSilenceGap = true;
+    this.pendingNewComm = false;
   }
 
   async startSafariAnalyser(mount, sid) {
@@ -458,14 +462,20 @@ class LiveAudioEngine {
                     this.noiseFloor = Math.min(0.035, this.noiseFloor * 0.96 + chunkRms * 0.04);
                   }
                 }
-                const speechThreshold = Math.max(0.022, this.noiseFloor * 2.2);
-                if (chunkRms > speechThreshold && chunkRms < 0.95) {
+                const softThreshold = Math.max(0.018, this.noiseFloor * 1.9);
+                const strongThreshold = Math.max(0.026, this.noiseFloor * 2.5);
+                if (chunkRms > softThreshold && chunkRms < 0.95) {
                   this.speechStreak += 1;
-                  if (this.speechStreak >= 2) {
+                  if (chunkRms > strongThreshold || this.speechStreak >= 2) {
+                    if (!state.voiceActive || this.hadSilenceGap) {
+                      this.pendingNewComm = true;
+                    }
+                    this.hadSilenceGap = false;
                     this.lastTalkMs = this.safariRmsAt;
                   }
                 } else {
                   this.speechStreak = 0;
+                  this.hadSilenceGap = true;
                 }
               }
             } catch (e) {
@@ -641,23 +651,29 @@ class LiveAudioEngine {
       }
 
       const becameTalking = isTalking && !state.voiceActive;
-      if (isTalking !== state.voiceActive) {
+      const isNewComm = becameTalking || (isTalking && this.pendingNewComm);
+      if (isTalking !== state.voiceActive || isNewComm) {
         state.voiceActive = isTalking;
-        if (isTalking && !state.lockedFlightId) {
-          advanceTalkingFlight();
+        if (isNewComm) {
+          this.pendingNewComm = false;
+          if (!state.lockedFlightId) {
+            advanceTalkingFlight();
+          }
         }
         updateVoiceIndicatorUI(isTalking);
       }
-      if (isTalking && (becameTalking || nowMs - state.lastVoiceLogMs > 6500)) {
-        state.lastVoiceLogMs = nowMs;
-        const activeFlight = getActiveCommunicatingFlight();
-        if (activeFlight) {
-          appendVoiceLog(
-            `🔴 CONTACT (${state.activeFreq} MHz) — ${activeFlight.callsign} (${activeFlight.registration} · ${activeFlight.aircraftType}) · ${activeFlight.phase.action}`,
-            true
-          );
-        } else {
-          appendVoiceLog(`🔴 CONTACT op ${state.activeFreq} MHz (${state.activeChannelLabel})`, true);
+      if (isTalking && (isNewComm || nowMs - state.lastVoiceLogMs > 6500)) {
+        if (nowMs - state.lastVoiceLogMs > 1200) {
+          state.lastVoiceLogMs = nowMs;
+          const activeFlight = getActiveCommunicatingFlight();
+          if (activeFlight) {
+            appendVoiceLog(
+              `🔴 CONTACT (${state.activeFreq} MHz) — ${activeFlight.callsign} (${activeFlight.registration} · ${activeFlight.aircraftType}) · ${activeFlight.phase.action}`,
+              true
+            );
+          } else {
+            appendVoiceLog(`🔴 CONTACT op ${state.activeFreq} MHz (${state.activeChannelLabel})`, true);
+          }
         }
       }
     };
@@ -1037,10 +1053,15 @@ function renderFlightBlocks() {
     card.addEventListener('click', () => {
       state.lockedFlightId = f.id;
       renderFlightBlocks();
-      updateTalkingFlightPanel();
+      updateTalkingFlightPanel(true);
       updateVoiceIndicatorUI(state.voiceActive);
       if (!state.isPlaying) AUDIO.play(state.activeMount);
-      appendVoiceLog(`🎯 Toestel geselecteerd: ${f.callsign} (${f.registration} · ${f.aircraftType}) — ${f.phase.action}`);
+      appendVoiceLog(
+        state.voiceActive
+          ? `🔴 CONTACT (${state.activeFreq} MHz) — ${f.callsign} (${f.registration} · ${f.aircraftType}) · ${f.phase.action}`
+          : `🎯 Toestel geselecteerd: ${f.callsign} (${f.registration} · ${f.aircraftType}) — ${f.phase.action}`,
+        state.voiceActive
+      );
     });
     grid.appendChild(card);
   }
