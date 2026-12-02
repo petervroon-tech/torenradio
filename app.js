@@ -426,8 +426,14 @@ class LiveAudioEngine {
 
         if (buf.length >= 6144) {
           let syncIdx = -1;
-          for (let i = 0; i < buf.length - 2; i++) {
-            if (buf[i] === 0xFF && (buf[i + 1] & 0xE0) === 0xE0) {
+          for (let i = 0; i < buf.length - 3; i++) {
+            if (
+              buf[i] === 0xFF &&
+              (buf[i + 1] & 0xE6) === 0xE2 &&
+              (buf[i + 2] & 0xF0) !== 0xF0 &&
+              (buf[i + 2] & 0xF0) !== 0x00 &&
+              (buf[i + 2] & 0x0C) !== 0x0C
+            ) {
               syncIdx = i;
               break;
             }

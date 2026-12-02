@@ -499,11 +499,11 @@ body {
   background: rgba(19, 27, 46, 0.92);
   backdrop-filter: blur(16px);
   border: 1px solid var(--border-light);
-  border-radius: 14px;
-  padding: 14px;
+  border-radius: 12px;
+  padding: 9px 11px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 }
 
 .comm-panel.voice-active {
@@ -537,30 +537,30 @@ body {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 6px;
-  font-size: 0.76rem;
+  gap: 4px;
+  font-size: 0.7rem;
   background: rgba(0, 0, 0, 0.3);
-  padding: 6px 10px;
-  border-radius: 10px;
+  padding: 4px 8px;
+  border-radius: 8px;
 }
 .mono-cyan { font-family: var(--font-mono); color: var(--cyan); font-weight: 700; }
-.stream-sub { color: var(--text-sub); font-size: 0.72rem; }
+.stream-sub { color: var(--text-sub); font-size: 0.66rem; }
 
 .vu-meter-wrap {
   background: rgba(6, 12, 24, 0.85);
   border: 1px solid rgba(56, 189, 248, 0.18);
-  border-radius: 10px;
-  padding: 4px;
+  border-radius: 8px;
+  padding: 2px;
   overflow: hidden;
 }
-#vuCanvas { width: 100%; height: 28px; display: block; }
+#vuCanvas { width: 100%; height: 18px; display: block; }
 
 .talking-flight-box {
   background: rgba(9, 14, 26, 0.75);
   border: 1px solid rgba(56, 189, 248, 0.25);
-  border-radius: 12px;
-  padding: 12px;
-  min-height: 112px;
+  border-radius: 10px;
+  padding: 8px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -575,16 +575,16 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
-  font-size: 0.74rem;
+  font-size: 0.7rem;
   font-weight: 800;
   color: var(--cyan);
   background: rgba(56, 189, 248, 0.12);
   border: 1px solid rgba(56, 189, 248, 0.28);
-  border-radius: 8px;
-  padding: 5px 9px;
-  margin-bottom: 8px;
+  border-radius: 7px;
+  padding: 3px 7px;
+  margin-bottom: 5px;
 }
 .talking-live-banner.active {
   color: #fca5a5;
@@ -626,36 +626,36 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
-  margin-bottom: 8px;
+  margin-bottom: 5px;
 }
 .tf-callsign {
   font-family: var(--font-mono);
-  font-size: 1.1rem;
+  font-size: 0.98rem;
   font-weight: 900;
   color: var(--ns-yellow);
 }
 .tf-reg {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   color: var(--cyan);
   background: rgba(56, 189, 248, 0.14);
-  padding: 2px 8px;
+  padding: 1px 7px;
   border-radius: 999px;
 }
 .tf-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  font-size: 0.76rem;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  font-size: 0.7rem;
 }
 .tf-cell {
   background: rgba(255, 255, 255, 0.03);
-  border-radius: 8px;
-  padding: 5px 8px;
+  border-radius: 6px;
+  padding: 3px 6px;
 }
-.tf-lbl { display: block; font-size: 0.65rem; color: var(--text-sub); text-transform: uppercase; }
+.tf-lbl { display: block; font-size: 0.58rem; color: var(--text-sub); text-transform: uppercase; }
 .tf-val { font-family: var(--font-mono); font-weight: 700; color: #fff; }
 
 /* ── Opname Studio (WAV & MP3) ── */
@@ -755,14 +755,14 @@ body {
 .voice-log-box {
   background: rgba(6, 12, 24, 0.75);
   border: 1px solid rgba(255,255,255,0.08);
-  border-radius: 10px;
-  padding: 8px;
-  height: 98px;
+  border-radius: 8px;
+  padding: 5px 7px;
+  height: 68px;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   font-family: var(--font-mono);
   font-size: 0.7rem;
 }
@@ -1017,7 +1017,12 @@ body {
 }
 
 @media (max-width: 780px) {
-  .mobile-topbar { display: flex; }
+  .mobile-topbar { display: flex; padding: 6px 10px; }
+  .main-content { padding: 6px; gap: 6px; }
+  .main-view.active { gap: 6px; }
+  .airport-header-bar { padding: 6px 10px; gap: 5px; }
+  .corridor-title { font-size: 0.9rem; }
+  .btn-play-live { font-size: 0.66rem; padding: 4px 9px; }
   .app-sidebar-tabs {
     position: fixed;
     top: 0;
@@ -1029,8 +1034,17 @@ body {
   .app-sidebar-tabs.open { transform: translateX(0); }
   .sidebar-close-btn { display: flex; align-items: center; justify-content: center; }
   .sector-blocks-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
-  .sector-block { padding: 5px 4px; min-height: 40px; }
-  .sector-block-name { font-size: 0.58rem; }
-  .sector-block-freq { font-size: 0.54rem; }
-  .tf-grid { grid-template-columns: repeat(2, 1fr); }
+  .sector-block { padding: 4px 4px; min-height: 36px; gap: 1px; }
+  .sector-block-name { font-size: 0.56rem; }
+  .sector-block-freq { font-size: 0.52rem; }
+  .square-panel { padding: 7px 9px; gap: 5px; }
+  .panel-title { font-size: 0.72rem; }
+  .station-info-strip { padding: 3px 6px; font-size: 0.64rem; }
+  .stream-sub { display: none; }
+  #vuCanvas { height: 16px; }
+  .talking-flight-box { padding: 6px; }
+  .tf-grid { grid-template-columns: repeat(2, 1fr); gap: 3px; font-size: 0.64rem; }
+  .tf-cell { padding: 3px 5px; }
+  .tf-lbl { font-size: 0.54rem; }
+  .voice-log-box { height: 58px; font-size: 0.62rem; }
 }
