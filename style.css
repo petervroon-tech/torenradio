@@ -767,7 +767,14 @@ body {
   font-size: 0.7rem;
 }
 .log-entry { color: #cbd5e1; line-height: 1.35; }
-.log-entry.voice { color: #6ee7b7; }
+.log-entry.voice { color: #fca5a5; font-weight: 700; }
+.log-panel.voice-active {
+  border: 2px solid var(--red);
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.35);
+}
+.log-panel.voice-active .voice-log-header {
+  color: #fca5a5;
+}
 
 /* ── Vierkante Vliegtuig-Blokken Grid ── */
 .flights-section-header {

@@ -659,12 +659,14 @@ function updateVoiceIndicatorUI(isTalking) {
   const pill = document.getElementById('voiceStatusPill');
   const panel = document.getElementById('commActiveCard');
   const talkingBox = document.getElementById('talkingFlightBox');
+  const logPanel = document.querySelector('.log-panel');
   const activeFlight = getActiveCommunicatingFlight();
   const activeId = activeFlight ? activeFlight.id : null;
 
   if (led) led.classList.toggle('on', isTalking);
   if (panel) panel.classList.toggle('voice-active', isTalking);
   if (talkingBox) talkingBox.classList.toggle('voice-active', isTalking);
+  if (logPanel) logPanel.classList.toggle('voice-active', isTalking);
 
   // Licht ook het actieve sector-blok (N/O/Z/W/Overvliegend) op tijdens spraak
   document.querySelectorAll('.sector-block').forEach(btn => {
