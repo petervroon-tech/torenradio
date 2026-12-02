@@ -241,10 +241,10 @@
           </button>
         </div>
 
-        <!-- LIVE STEMMEN, COMMUNICEREND VLIEGTUIG & WAV/MP3 OPNAME BLOKKEN -->
+        <!-- LIVE STEMMEN, LOG DIRECT ERONDER & COMPACTE OPNAME ONDERAAN -->
         <div class="comm-studio-grid">
 
-          <!-- BLOK A: Live Stemactiviteit & Welk Vliegtuig Communiceert -->
+          <!-- 1. LUISTERGEDEELTE: Live Stemactiviteit & Welk Vliegtuig Communiceert -->
           <div id="commActiveCard" class="square-panel comm-panel">
             <div class="panel-head-row">
               <div class="panel-title-wrap">
@@ -261,7 +261,7 @@
 
             <!-- Live Audio VU Meter -->
             <div class="vu-meter-wrap">
-              <canvas id="vuCanvas" width="420" height="32"></canvas>
+              <canvas id="vuCanvas" width="420" height="28"></canvas>
             </div>
 
             <!-- Communicerend Vliegtuig Detailblok (Wordt direct gemarkeerd als stemmen actief zijn) -->
@@ -272,38 +272,37 @@
             </div>
           </div>
 
-          <!-- BLOK B: Opname Studio (WAV & MP3) + Stemmen Log -->
-          <div class="square-panel record-panel">
-            <div class="panel-head-row">
-              <h3 class="panel-title">🎙️ OPNAME STUDIO (WAV &amp; MP3)</h3>
-              <span id="recordTimerDisp" class="rec-timer">00:00</span>
-            </div>
-
-            <div class="record-buttons-row">
-              <button id="btnRecWav" class="btn-rec wav" type="button">
-                <span>⏺️</span>
-                <span>Neem op (WAV)</span>
-              </button>
-              <button id="btnRecMp3" class="btn-rec mp3" type="button">
-                <span>⏺️</span>
-                <span>Neem op (MP3)</span>
-              </button>
-              <button id="btnRecStop" class="btn-rec stop" type="button" disabled>
-                <span>⏹️</span>
-                <span>Stop &amp; Opslaan</span>
-              </button>
-            </div>
-
-            <div id="recordStatusLine" class="record-status-line">
-              Kies WAV (ongecomprimeerd) of MP3 om echte stemmen direct op te nemen.
-            </div>
-
+          <!-- 2. LIVE STEM- & HANDELINGSLOG (Direct onder het luistergedeelte) -->
+          <div class="square-panel log-panel">
             <div class="voice-log-header">
               <span>📋 LIVE STEM- &amp; HANDELINGSLOG</span>
               <button id="btnClearLog" class="btn-mini-clear" type="button">Wis</button>
             </div>
             <div id="voiceLogBox" class="voice-log-box">
               <div class="log-entry">⏳ Systeem gereed. 100% echte LiveATC stemmen, 0% computerstemmen.</div>
+            </div>
+          </div>
+
+          <!-- 3. COMPACTE OPNAME STUDIO (Klein onderaan) -->
+          <div class="square-panel record-panel-compact">
+            <div class="rec-compact-left">
+              <span class="rec-compact-title">🎙️ OPNAME</span>
+              <span id="recordTimerDisp" class="rec-timer">00:00</span>
+              <span id="recordStatusLine" class="record-status-line">WAV of MP3 direct opnemen</span>
+            </div>
+            <div class="record-buttons-row">
+              <button id="btnRecWav" class="btn-rec wav" type="button">
+                <span>⏺️</span>
+                <span>WAV</span>
+              </button>
+              <button id="btnRecMp3" class="btn-rec mp3" type="button">
+                <span>⏺️</span>
+                <span>MP3</span>
+              </button>
+              <button id="btnRecStop" class="btn-rec stop" type="button" disabled>
+                <span>⏹️</span>
+                <span>Stop</span>
+              </button>
             </div>
           </div>
         </div>
