@@ -402,14 +402,15 @@ body {
   background: linear-gradient(135deg, #0284c7, #0ea5e9);
   border: 1px solid rgba(56, 189, 248, 0.6);
   color: #fff;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 800;
-  padding: 5px 11px;
-  border-radius: 9px;
+  padding: 8px 14px;
+  min-height: 36px;
+  border-radius: 10px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   box-shadow: 0 2px 10px rgba(14, 165, 233, 0.3);
   touch-action: manipulation;
   transition: transform 0.1s ease, background 0.2s ease;
@@ -1029,7 +1030,7 @@ body {
   .main-view.active { gap: 6px; }
   .airport-header-bar { padding: 6px 10px; gap: 5px; }
   .corridor-title { font-size: 0.9rem; }
-  .btn-play-live { font-size: 0.66rem; padding: 4px 9px; }
+  .btn-play-live { font-size: 0.76rem; padding: 7px 14px; min-height: 36px; }
   .app-sidebar-tabs {
     position: fixed;
     top: 0;

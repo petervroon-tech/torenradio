@@ -484,6 +484,8 @@ class LiveAudioEngine {
 
     const sub = document.getElementById('streamStatusTxt');
     if (sub) sub.textContent = `Verbinden met ${mount}...`;
+    const playTxt = document.getElementById('mainPlayText');
+    if (playTxt) playTxt.textContent = 'VERBINDEN...';
 
     try {
       this.audioEl.pause();
@@ -507,10 +509,13 @@ class LiveAudioEngine {
           appendVoiceLog(`📻 Afgestemd op ${state.activeChannelLabel} (${state.activeFreq} MHz)`);
         }).catch((err) => {
           if (err && err.name === 'AbortError') return;
+          this.updatePlayUI();
           if (sub) sub.textContent = 'Klik op SPEEL LIVE TOREN om audio te starten';
         });
       }
-    } catch (e) {}
+    } catch (e) {
+      this.updatePlayUI();
+    }
   }
 
   stop() {
