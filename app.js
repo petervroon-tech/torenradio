@@ -343,7 +343,8 @@ class LiveAudioEngine {
     this.safariRms = 0;
     this.safariRmsAt = 0;
     this.safariWave = null;
-    this.noiseFloor = 0.010;
+    this.noiseFloor = 0.014;
+    this.speechStreak = 0;
   }
 
   init() {
@@ -383,7 +384,8 @@ class LiveAudioEngine {
     this.safariRms = 0;
     this.safariRmsAt = 0;
     this.safariWave = null;
-    this.noiseFloor = 0.010;
+    this.noiseFloor = 0.014;
+    this.speechStreak = 0;
   }
 
   async startSafariAnalyser(mount, sid) {
@@ -444,9 +446,27 @@ class LiveAudioEngine {
                 for (let i = 0; i < ch.length; i++) {
                   sum += ch[i] * ch[i];
                 }
-                this.safariRms = Math.sqrt(sum / ch.length);
+                const chunkRms = Math.sqrt(sum / ch.length);
+                this.safariRms = chunkRms;
                 this.safariRmsAt = Date.now();
                 this.safariWave = wave;
+
+                if (chunkRms > 0 && chunkRms < 0.95) {
+                  if (chunkRms < this.noiseFloor) {
+                    this.noiseFloor = this.noiseFloor * 0.75 + chunkRms * 0.25;
+                  } else {
+                    this.noiseFloor = Math.min(0.035, this.noiseFloor * 0.96 + chunkRms * 0.04);
+                  }
+                }
+                const speechThreshold = Math.max(0.022, this.noiseFloor * 2.2);
+                if (chunkRms > speechThreshold && chunkRms < 0.95) {
+                  this.speechStreak += 1;
+                  if (this.speechStreak >= 2) {
+                    this.lastTalkMs = this.safariRmsAt;
+                  }
+                } else {
+                  this.speechStreak = 0;
+                }
               }
             } catch (e) {
               // Onvolledig MP3-frame overslaan en volgende chunk afwachten
@@ -576,20 +596,7 @@ class LiveAudioEngine {
         rms = this.safariRms;
       }
 
-      // Adaptieve ruisdrempel zodat VHF-achtergrondruis niet continu rood blijft,
-      // maar echte toren/cockpit-spraak direct oplicht.
-      if (state.isPlaying && rms > 0 && rms < 0.95) {
-        if (rms < this.noiseFloor) {
-          this.noiseFloor = this.noiseFloor * 0.85 + rms * 0.15;
-        } else {
-          this.noiseFloor = Math.min(0.035, this.noiseFloor * 0.994 + rms * 0.006);
-        }
-      }
-      const speechThreshold = Math.max(0.012, this.noiseFloor * 1.8);
-      if (state.isPlaying && rms > speechThreshold && rms < 0.95) {
-        this.lastTalkMs = nowMs;
-      }
-      const isTalking = state.isPlaying && Boolean(this.lastTalkMs && nowMs - this.lastTalkMs < 1400);
+      const isTalking = state.isPlaying && Boolean(this.lastTalkMs && nowMs - this.lastTalkMs < 1100);
 
       if (state.isPlaying && this.hasAnalyser && this.freqBuf) {
         ctx.lineWidth = 2;
