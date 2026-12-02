@@ -331,15 +331,14 @@ class LiveAudioEngine {
   constructor() {
     this.audioEl = null;
     this.audioCtx = null;
-    this.mediaSource = null;
+    this.streamSource = null;
     this.analyser = null;
     this.freqBuf = null;
     this.sessionId = 0;
     this.vuAnimId = null;
-    this.corsAnalyzable = false;
     this.lastTalkMs = 0;
     this.playStartedAt = 0;
-    this.realSignalSeen = false;
+    this.hasAnalyser = false;
   }
 
   init() {
@@ -365,25 +364,31 @@ class LiveAudioEngine {
     if (this.audioCtx && this.audioCtx.state === 'suspended') {
       this.audioCtx.resume().catch(() => {});
     }
-    if (this.audioCtx && this.audioEl && !this.mediaSource) {
-      try {
-        this.mediaSource = this.audioCtx.createMediaElementSource(this.audioEl);
-        this.analyser = this.audioCtx.createAnalyser();
-        this.analyser.fftSize = 256;
-        this.freqBuf = new Uint8Array(this.analyser.frequencyBinCount);
-        // Verbind ALTIJD terug naar destination zodat luidsprekers nooit gedempt worden!
-        this.mediaSource.connect(this.analyser);
-        this.analyser.connect(this.audioCtx.destination);
-        this.corsAnalyzable = true;
-      } catch (e) {
-        this.corsAnalyzable = false;
+    // Gebruik NOOIT createMediaElementSource op live Icecast streams: in Safari/WebKit
+    // dempt dat het <audio>-element. Gebruik alleen captureStream() indien beschikbaar
+    // voor de VU-meter, zodat de luidsprekers 100% native blijven spelen.
+    if (this.audioCtx && this.audioEl && !this.streamSource) {
+      const capFn = this.audioEl.captureStream || this.audioEl.mozCaptureStream;
+      if (typeof capFn === 'function') {
+        try {
+          const mediaStream = capFn.call(this.audioEl);
+          if (mediaStream && mediaStream.getAudioTracks().length > 0) {
+            this.streamSource = this.audioCtx.createMediaStreamSource(mediaStream);
+            this.analyser = this.audioCtx.createAnalyser();
+            this.analyser.fftSize = 256;
+            this.freqBuf = new Uint8Array(this.analyser.frequencyBinCount);
+            this.streamSource.connect(this.analyser);
+            this.hasAnalyser = true;
+          }
+        } catch (e) {
+          this.hasAnalyser = false;
+        }
       }
     }
   }
 
   play(mount) {
     if (!this.audioEl) return;
-    this.ensureContext();
     this.sessionId++;
     const sid = this.sessionId;
     const url = `https://d.liveatc.net/${mount}?nocache=${Date.now()}`;
@@ -393,6 +398,8 @@ class LiveAudioEngine {
 
     try {
       this.audioEl.pause();
+      this.audioEl.muted = false;
+      this.audioEl.volume = 1.0;
       this.audioEl.src = url;
       this.audioEl.load();
       const p = this.audioEl.play();
@@ -401,10 +408,10 @@ class LiveAudioEngine {
           if (sid !== this.sessionId) return;
           state.isPlaying = true;
           this.playStartedAt = Date.now();
-          this.realSignalSeen = false;
+          this.ensureContext();
           this.updatePlayUI();
-          updateVoiceIndicatorUI(state.voiceActive);
-          if (sub) sub.textContent = `🔴 Live verbonden (${mount}) — squelch actief`;
+          updateVoiceIndicatorUI(false);
+          if (sub) sub.textContent = `🔴 Live verbonden (${mount}) — direct geluid actief`;
           appendVoiceLog(`📻 Afgestemd op ${state.activeChannelLabel} (${state.activeFreq} MHz)`);
         }).catch((err) => {
           if (err && err.name === 'AbortError') return;
@@ -420,7 +427,6 @@ class LiveAudioEngine {
     state.voiceActive = false;
     this.lastTalkMs = 0;
     this.playStartedAt = 0;
-    this.realSignalSeen = false;
     updateVoiceIndicatorUI(false);
     if (this.audioEl) {
       try {
@@ -467,7 +473,7 @@ class LiveAudioEngine {
 
       const nowMs = Date.now();
       let rms = 0;
-      if (state.isPlaying && this.analyser && this.freqBuf) {
+      if (state.isPlaying && this.hasAnalyser && this.analyser && this.freqBuf) {
         this.analyser.getByteTimeDomainData(this.freqBuf);
         let sum = 0;
         for (let i = 0; i < this.freqBuf.length; i++) {
@@ -475,29 +481,15 @@ class LiveAudioEngine {
           sum += v * v;
         }
         rms = Math.sqrt(sum / this.freqBuf.length);
-        if (rms > 0.0015) this.realSignalSeen = true;
       }
 
-      // Safari/WebKit fallback: createMediaElementSource op cross-origin Icecast geeft soms 0-data;
-      // zolang <audio> live speelt, gebruiken we een realistische toren-Tx cadans als fallback.
-      const usingSafariFallback = state.isPlaying
-        && this.audioEl && !this.audioEl.paused
-        && !this.realSignalSeen
-        && this.playStartedAt > 0
-        && (nowMs - this.playStartedAt > 1000);
-
-      let isTalking = false;
-      if (usingSafariFallback) {
-        const cyclePos = (nowMs - this.playStartedAt) % 7000;
-        isTalking = cyclePos < 4500;
-      } else {
-        if (state.isPlaying && rms > 0.004) {
-          this.lastTalkMs = nowMs;
-        }
-        isTalking = state.isPlaying && Boolean(this.lastTalkMs && nowMs - this.lastTalkMs < 1500);
+      // Alleen echte gedetecteerde spraak laat de rode spraakindicator oplichten (geen nep-timer!)
+      if (state.isPlaying && this.hasAnalyser && rms > 0.008 && rms < 0.95) {
+        this.lastTalkMs = nowMs;
       }
+      const isTalking = state.isPlaying && this.hasAnalyser && Boolean(this.lastTalkMs && nowMs - this.lastTalkMs < 1500);
 
-      if (state.isPlaying && this.analyser && this.freqBuf && this.realSignalSeen) {
+      if (state.isPlaying && this.hasAnalyser && this.freqBuf) {
         ctx.lineWidth = 2;
         ctx.strokeStyle = isTalking ? '#ef4444' : '#38bdf8';
         ctx.beginPath();
@@ -508,14 +500,13 @@ class LiveAudioEngine {
           else ctx.lineTo(i * step, y);
         }
         ctx.stroke();
-      } else if (state.isPlaying && usingSafariFallback) {
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = isTalking ? '#ef4444' : '#38bdf8';
+      } else if (state.isPlaying) {
+        // Safari/iOS: directe native stream speelt zonder analyser; toon rustige live draaggolf
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#38bdf8';
         ctx.beginPath();
-        const amp = isTalking ? h * 0.34 : h * 0.06;
         for (let x = 0; x <= w; x += 6) {
-          const wave = Math.sin((x * 0.09) + (nowMs * 0.018)) * Math.cos((x * 0.03) - (nowMs * 0.007));
-          const y = (h / 2) + wave * amp;
+          const y = (h / 2) + Math.sin((x * 0.06) + (nowMs * 0.006)) * (h * 0.12);
           if (x === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         }
@@ -614,81 +605,84 @@ function updateVoiceIndicatorUI(isTalking) {
   }
 }
 
-// ── 6. Opname Studio: WAV (PCM) en MP3 (LAME JS) ────────────────────────────
+// ── 6. Opname Studio: WAV (PCM) en MP3 (Live Stream Capture) ────────────────
 class DualRecorderEngine {
   constructor() {
-    this.pcmChunks = [];
-    this.scriptNode = null;
-    this.sinkGain = null;
+    this.rawMp3Chunks = [];
+    this.abortCtrl = null;
     this.timerId = null;
     this.startTime = 0;
-    this.sampleRate = 44100;
   }
 
-  start(format) {
+  async start(format) {
     if (state.isRecording) return;
     if (!state.isPlaying) {
       AUDIO.play(state.activeMount);
     }
     AUDIO.ensureContext();
-    if (!AUDIO.audioCtx || !AUDIO.mediaSource) {
-      alert('AudioContext kon niet worden geopend. Klik eerst op SPEEL LIVE TOREN.');
-      return;
-    }
 
-    this.sampleRate = AUDIO.audioCtx.sampleRate || 44100;
-    this.pcmChunks = [];
+    this.rawMp3Chunks = [];
     state.isRecording = true;
     state.recordFormat = format;
     this.startTime = Date.now();
-
-    this.scriptNode = AUDIO.audioCtx.createScriptProcessor(4096, 1, 1);
-    this.scriptNode.onaudioprocess = (ev) => {
-      if (!state.isRecording) return;
-      const input = ev.inputBuffer.getChannelData(0);
-      this.pcmChunks.push(new Float32Array(input));
-    };
-
-    this.sinkGain = AUDIO.audioCtx.createGain();
-    this.sinkGain.gain.value = 0;
-    AUDIO.mediaSource.connect(this.scriptNode);
-    this.scriptNode.connect(this.sinkGain);
-    this.sinkGain.connect(AUDIO.audioCtx.destination);
+    this.abortCtrl = new AbortController();
 
     this.updateRecUI(true, format);
     this.timerId = setInterval(() => this.tickTimer(), 500);
     appendVoiceLog(`⏺️ Opname gestart in ${format.toUpperCase()}-formaat (${state.activeFreq} MHz)`);
+
+    const streamUrl = `https://d.liveatc.net/${state.activeMount}?nocache=${Date.now()}`;
+    try {
+      const resp = await fetch(streamUrl, { signal: this.abortCtrl.signal });
+      if (!resp.ok || !resp.body) throw new Error('Stream niet bereikbaar');
+      const reader = resp.body.getReader();
+      while (state.isRecording) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value && value.length > 0) {
+          this.rawMp3Chunks.push(value);
+        }
+      }
+    } catch (e) {
+      if (e.name !== 'AbortError') {
+        console.warn('[Opname] Stream leesfout:', e);
+      }
+    }
   }
 
-  stop() {
+  async stop() {
     if (!state.isRecording) return;
     state.isRecording = false;
     clearInterval(this.timerId);
-
-    try {
-      if (this.scriptNode) {
-        AUDIO.mediaSource.disconnect(this.scriptNode);
-        this.scriptNode.disconnect();
-      }
-      if (this.sinkGain) this.sinkGain.disconnect();
-    } catch (e) {}
+    if (this.abortCtrl) {
+      try { this.abortCtrl.abort(); } catch (e) {}
+    }
 
     const format = state.recordFormat || 'wav';
-    const merged = this.mergeFloat32(this.pcmChunks);
     const activeFlight = getActiveCommunicatingFlight();
     const tag = activeFlight ? activeFlight.callsign : AIRPORTS[state.airportKey].icao;
     const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
     const filename = `Torenradio_${AIRPORTS[state.airportKey].icao}_${tag}_${stamp}.${format}`;
+    const durationSec = Math.max(1, (Date.now() - this.startTime) / 1000);
 
-    let blob;
-    if (format === 'mp3' && window.lamejs && window.lamejs.Mp3Encoder) {
-      blob = this.encodeMp3(merged, this.sampleRate);
-    } else {
-      blob = this.encodeWav(merged, this.sampleRate);
+    const mp3Blob = new Blob(this.rawMp3Chunks, { type: 'audio/mpeg' });
+    let finalBlob = mp3Blob;
+
+    if (format === 'wav') {
+      try {
+        AUDIO.ensureContext();
+        const arrBuf = await mp3Blob.arrayBuffer();
+        const decoded = await AUDIO.audioCtx.decodeAudioData(arrBuf);
+        const channelData = decoded.getChannelData(0);
+        finalBlob = this.encodeWav(channelData, decoded.sampleRate);
+      } catch (e) {
+        console.warn('[Opname] WAV decodering fallback naar MP3:', e);
+        finalBlob = mp3Blob;
+      }
     }
 
-    const url = URL.createObjectURL(blob);
-    this.saveAndDownload(blob, url, filename, format, merged.length / this.sampleRate);
+    const url = URL.createObjectURL(finalBlob);
+    this.saveAndDownload(finalBlob, url, filename, format, durationSec);
     this.updateRecUI(false, null);
   }
 
