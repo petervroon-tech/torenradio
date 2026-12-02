@@ -201,15 +201,26 @@ function classifySector(airport, lat, lon, altMeters, vspeedFpm) {
   return 'W';
 }
 
-function classifyPhase(onGround, vspeedFpm, altMeters) {
+function classifyPhase(onGround, vspeedFpm, altMeters, distKm) {
+  const distTag = typeof distKm === 'number' ? `${distKm} km` : '';
   if (onGround || altMeters < 30) {
     return { key: 'landing', label: 'Grond / Taxiën', action: 'Taxiën / Baanklaring (GND/TWR)' };
   }
   if (vspeedFpm < -250 || (altMeters < 2200 && vspeedFpm <= 100)) {
-    return { key: 'landing', label: 'Dalend', action: altMeters < 700 ? 'Eindnadering / Landingsklaring' : 'Nadering / Dalen naar baan' };
+    const base = altMeters < 700 ? 'Eindnadering / Landingsklaring' : 'Nadering / Dalen naar baan';
+    return {
+      key: 'landing',
+      label: distTag ? `Dalend · ${distTag}` : 'Dalend',
+      action: distTag ? `${base} (${distTag})` : base
+    };
   }
   if (vspeedFpm > 250) {
-    return { key: 'takeoff', label: 'Stijgend', action: altMeters < 1000 ? 'Opstijgen / Startklaring' : 'Uitklimmen / Departure' };
+    const base = altMeters < 1000 ? 'Opstijgen / Startklaring' : 'Uitklimmen / Departure';
+    return {
+      key: 'takeoff',
+      label: distTag ? `Stijgend · ${distTag}` : 'Stijgend',
+      action: distTag ? `${base} (${distTag})` : base
+    };
   }
   return { key: 'over', label: 'Overvliegend', action: 'Kruishoogte / Radar-overdracht' };
 }
@@ -276,8 +287,9 @@ window.handleTorenAdsbFeed = (data) => {
     const callsign = (arr[16] || flightNumber || registration || key).trim();
     const airline = (arr[18] || (callsign.length >= 3 ? callsign.substring(0, 3) : '---')).trim().toUpperCase();
 
+    const roundedDistKm = Math.round(distKm * 10) / 10;
     const sector = classifySector(ap, lat, lon, altMeters, vspeedFpm);
-    const phase = classifyPhase(onGround, vspeedFpm, altMeters);
+    const phase = classifyPhase(onGround, vspeedFpm, altMeters, roundedDistKm);
 
     parsed.push({
       id: key,
