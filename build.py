@@ -176,6 +176,8 @@ def verify_integrity():
     for sel in required_css:
         if sel not in css_src:
             errors.append(f"Ontbrekende CSS-selector voor rode spraakhighlight: {sel}")
+    if ".main-content" in css_src:
+        errors.append("Onbekende CSS-class .main-content in style.css (moet .app-main-viewport zijn)")
 
     if errors:
         for err in errors:

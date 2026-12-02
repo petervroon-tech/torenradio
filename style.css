@@ -1033,7 +1033,7 @@ body {
 
 @media (max-width: 780px) {
   .mobile-topbar { display: flex; padding: 6px 10px; }
-  .main-content { padding: 6px; gap: 6px; }
+  .app-main-viewport { padding: 6px; }
   .main-view.active { gap: 6px; }
   .airport-header-bar { padding: 6px 10px; gap: 5px; }
   .corridor-title { font-size: 0.9rem; }

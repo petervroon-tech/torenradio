@@ -155,6 +155,7 @@ const state = {
   lockedFlightId: null,
   activeTalkIndex: 0,
   currentTalkingFlightId: null,
+  lastLoggedFlightId: null,
   lastVoiceLogMs: 0,
   voiceActive: false,
   isPlaying: false,
@@ -327,6 +328,24 @@ function setAdsbStatus(text, color) {
 }
 
 // ── 5. Audio Engine (100% Echte LiveATC Streams, 0% Computerstemmen) ─────────
+function findMp3SyncBounds(bytes) {
+  let firstSync = -1;
+  let lastSync = -1;
+  for (let i = 0; i < bytes.length - 3; i++) {
+    if (
+      bytes[i] === 0xFF &&
+      (bytes[i + 1] & 0xE6) === 0xE2 &&
+      (bytes[i + 2] & 0xF0) !== 0xF0 &&
+      (bytes[i + 2] & 0xF0) !== 0x00 &&
+      (bytes[i + 2] & 0x0C) !== 0x0C
+    ) {
+      if (firstSync < 0) firstSync = i;
+      lastSync = i;
+    }
+  }
+  return { firstSync, lastSync };
+}
+
 class LiveAudioEngine {
   constructor() {
     this.audioEl = null;
@@ -352,14 +371,16 @@ class LiveAudioEngine {
   init() {
     this.audioEl = document.getElementById('liveAtcAudio');
     if (this.audioEl) {
-      this.audioEl.addEventListener('error', () => {
+      const reconnectStream = () => {
         if (!state.isPlaying) return;
         const sub = document.getElementById('streamStatusTxt');
         if (sub) sub.textContent = 'Verbinding herstellen met d.liveatc.net...';
         setTimeout(() => {
           if (state.isPlaying) this.play(state.activeMount);
         }, 2500);
-      });
+      };
+      this.audioEl.addEventListener('error', reconnectStream);
+      this.audioEl.addEventListener('ended', reconnectStream);
     }
     this.startVuLoop();
   }
@@ -416,21 +437,7 @@ class LiveAudioEngine {
         buf = merged;
 
         if (buf.length >= 1200) {
-          const isSync = (i) => (
-            buf[i] === 0xFF &&
-            (buf[i + 1] & 0xE6) === 0xE2 &&
-            (buf[i + 2] & 0xF0) !== 0xF0 &&
-            (buf[i + 2] & 0xF0) !== 0x00 &&
-            (buf[i + 2] & 0x0C) !== 0x0C
-          );
-          let firstSync = -1;
-          let lastSync = -1;
-          for (let i = 0; i < buf.length - 3; i++) {
-            if (isSync(i)) {
-              if (firstSync < 0) firstSync = i;
-              lastSync = i;
-            }
-          }
+          const { firstSync, lastSync } = findMp3SyncBounds(buf);
           if (firstSync >= 0 && lastSync > firstSync && (lastSync - firstSync) >= 700) {
             const sliceCopy = buf.slice(firstSync, lastSync).buffer;
             buf = buf.slice(lastSync);
@@ -663,9 +670,12 @@ class LiveAudioEngine {
         updateVoiceIndicatorUI(isTalking);
       }
       if (isTalking && (isNewComm || nowMs - state.lastVoiceLogMs > 6500)) {
-        if (nowMs - state.lastVoiceLogMs > 1200) {
+        const activeFlight = getActiveCommunicatingFlight();
+        const activeFlightId = activeFlight ? activeFlight.id : '__none__';
+        const flightChanged = activeFlightId !== state.lastLoggedFlightId;
+        if (flightChanged || (nowMs - state.lastVoiceLogMs > 1500)) {
           state.lastVoiceLogMs = nowMs;
-          const activeFlight = getActiveCommunicatingFlight();
+          state.lastLoggedFlightId = activeFlightId;
           if (activeFlight) {
             appendVoiceLog(
               `🔴 CONTACT (${state.activeFreq} MHz) — ${activeFlight.callsign} (${activeFlight.registration} · ${activeFlight.aircraftType}) · ${activeFlight.phase.action}`,
@@ -742,6 +752,7 @@ function updateVoiceIndicatorUI(isTalking) {
         : '📻 Luisteren (Squelch)';
     }
   }
+  if (state.map) updateMapMarkers();
 }
 
 // ── 6. Opname Studio: WAV (PCM) en MP3 (Live Stream Capture) ────────────────
@@ -797,31 +808,36 @@ class DualRecorderEngine {
       try { this.abortCtrl.abort(); } catch (e) {}
     }
 
-    const format = state.recordFormat || 'wav';
+    let actualFormat = state.recordFormat || 'wav';
     const activeFlight = getActiveCommunicatingFlight();
     const tag = activeFlight ? activeFlight.callsign : AIRPORTS[state.airportKey].icao;
     const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
-    const filename = `Torenradio_${AIRPORTS[state.airportKey].icao}_${tag}_${stamp}.${format}`;
     const durationSec = Math.max(1, (Date.now() - this.startTime) / 1000);
 
     const mp3Blob = new Blob(this.rawMp3Chunks, { type: 'audio/mpeg' });
     let finalBlob = mp3Blob;
 
-    if (format === 'wav') {
+    if (actualFormat === 'wav') {
       try {
         AUDIO.ensureContext();
-        const arrBuf = await mp3Blob.arrayBuffer();
-        const decoded = await AUDIO.audioCtx.decodeAudioData(arrBuf);
+        const rawBytes = new Uint8Array(await mp3Blob.arrayBuffer());
+        const { firstSync, lastSync } = findMp3SyncBounds(rawBytes);
+        const framedBuf = (firstSync >= 0 && lastSync > firstSync)
+          ? rawBytes.slice(firstSync, lastSync).buffer
+          : rawBytes.buffer;
+        const decoded = await AUDIO.audioCtx.decodeAudioData(framedBuf);
         const channelData = decoded.getChannelData(0);
         finalBlob = this.encodeWav(channelData, decoded.sampleRate);
       } catch (e) {
         console.warn('[Opname] WAV decodering fallback naar MP3:', e);
+        actualFormat = 'mp3';
         finalBlob = mp3Blob;
       }
     }
 
+    const filename = `Torenradio_${AIRPORTS[state.airportKey].icao}_${tag}_${stamp}.${actualFormat}`;
     const url = URL.createObjectURL(finalBlob);
-    this.saveAndDownload(finalBlob, url, filename, format, durationSec);
+    this.saveAndDownload(finalBlob, url, filename, actualFormat, durationSec);
     this.updateRecUI(false, null);
   }
 
@@ -935,8 +951,8 @@ class DualRecorderEngine {
     if (btnStop) btnStop.disabled = !active;
     if (status) {
       status.textContent = active
-        ? `🔴 Bezig met opnemen in ${format.toUpperCase()}...`
-        : 'Kies WAV (ongecomprimeerd) of MP3 om echte stemmen direct op te nemen.';
+        ? `🔴 Opnemen (${format.toUpperCase()})...`
+        : 'WAV of MP3 direct opnemen';
     }
     if (!active && timer) timer.textContent = '00:00';
   }
@@ -1251,21 +1267,29 @@ function updateMapMarkers() {
   for (const m of state.mapMarkers) state.map.removeLayer(m);
   state.mapMarkers = [];
 
+  const activeFlight = getActiveCommunicatingFlight();
+  const activeId = activeFlight ? activeFlight.id : null;
+
   for (const f of state.flights) {
-    const color = f.phase.key === 'landing' ? '#10b981' : (f.phase.key === 'takeoff' ? '#f59e0b' : '#a855f7');
+    const isTarget = Boolean(activeId && f.id === activeId);
+    const isTalking = state.voiceActive && isTarget;
+    const baseColor = f.phase.key === 'landing' ? '#10b981' : (f.phase.key === 'takeoff' ? '#f59e0b' : '#a855f7');
     const marker = L.circleMarker([f.lat, f.lon], {
-      radius: 7,
-      color: '#ffffff',
-      weight: 1.5,
-      fillColor: color,
-      fillOpacity: 0.9
+      radius: isTalking ? 10 : (isTarget ? 8.5 : 7),
+      color: isTalking ? '#ef4444' : (isTarget ? '#38bdf8' : '#ffffff'),
+      weight: isTalking ? 3 : 1.5,
+      fillColor: isTalking ? '#ef4444' : baseColor,
+      fillOpacity: 0.92
     }).addTo(state.map);
 
     marker.bindTooltip(`${f.callsign} (${f.aircraftType}) · ${f.altMeters}m`, { direction: 'top' });
     marker.on('click', () => {
-      state.lockedFlightId = f.id;
       selectSector(f.sector, false);
-      updateTalkingFlightPanel();
+      state.lockedFlightId = f.id;
+      renderFlightBlocks();
+      updateTalkingFlightPanel(true);
+      updateVoiceIndicatorUI(state.voiceActive);
+      updateMapMarkers();
     });
     state.mapMarkers.push(marker);
   }
@@ -1301,7 +1325,7 @@ async function checkVersion(forceReloadIfClicked = false) {
         for (const k of keys) await caches.delete(k);
       }
     } catch (e) {}
-    window.location.replace(`index.html?t=${Date.now()}`);
+    window.location.replace(`./?t=${Date.now()}`);
   }
 }
 
