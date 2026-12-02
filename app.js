@@ -633,6 +633,7 @@ class LiveAudioEngine {
         ctx.stroke();
       }
 
+      const becameTalking = isTalking && !state.voiceActive;
       if (isTalking !== state.voiceActive) {
         state.voiceActive = isTalking;
         if (isTalking && !state.lockedFlightId) {
@@ -640,16 +641,16 @@ class LiveAudioEngine {
         }
         updateVoiceIndicatorUI(isTalking);
       }
-      if (isTalking && nowMs - state.lastVoiceLogMs > 6500) {
+      if (isTalking && (becameTalking || nowMs - state.lastVoiceLogMs > 6500)) {
         state.lastVoiceLogMs = nowMs;
         const activeFlight = getActiveCommunicatingFlight();
         if (activeFlight) {
           appendVoiceLog(
-            `🎙️ STEM ACTIEF (${state.activeFreq} MHz) — ${activeFlight.callsign} (${activeFlight.registration} · ${activeFlight.aircraftType}) · ${activeFlight.phase.action}`,
+            `🔴 CONTACT (${state.activeFreq} MHz) — ${activeFlight.callsign} (${activeFlight.registration} · ${activeFlight.aircraftType}) · ${activeFlight.phase.action}`,
             true
           );
         } else {
-          appendVoiceLog(`🎙️ STEM ACTIEF op ${state.activeFreq} MHz (${state.activeChannelLabel})`, true);
+          appendVoiceLog(`🔴 CONTACT op ${state.activeFreq} MHz (${state.activeChannelLabel})`, true);
         }
       }
     };
@@ -1133,7 +1134,8 @@ function appendVoiceLog(msg, isVoice = false) {
   const box = document.getElementById('voiceLogBox');
   if (!box) return;
   const line = document.createElement('div');
-  line.className = 'log-entry' + (isVoice ? ' voice' : '');
+  const isContact = isVoice || /contact/i.test(msg);
+  line.className = 'log-entry' + (isContact ? ' voice' : '');
   const now = new Date().toLocaleTimeString('nl-NL');
   line.textContent = `[${now}] ${msg}`;
   box.prepend(line);
