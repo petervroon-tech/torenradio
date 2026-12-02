@@ -157,6 +157,7 @@ const state = {
   currentTalkingFlightId: null,
   lastLoggedFlightId: null,
   lastVoiceLogMs: 0,
+  switchFlashUntil: 0,
   voiceActive: false,
   isPlaying: false,
   isRecording: false,
@@ -366,6 +367,7 @@ class LiveAudioEngine {
     this.speechStreak = 0;
     this.hadSilenceGap = true;
     this.pendingNewComm = false;
+    this.lastAutoSwitchMs = 0;
   }
 
   init() {
@@ -411,6 +413,7 @@ class LiveAudioEngine {
     this.speechStreak = 0;
     this.hadSilenceGap = true;
     this.pendingNewComm = false;
+    this.lastAutoSwitchMs = 0;
   }
 
   async startSafariAnalyser(mount, sid) {
@@ -474,8 +477,10 @@ class LiveAudioEngine {
                 if (chunkRms > softThreshold && chunkRms < 0.95) {
                   this.speechStreak += 1;
                   if (chunkRms > strongThreshold || this.speechStreak >= 2) {
-                    if (!state.voiceActive || this.hadSilenceGap) {
+                    const longBurst = this.lastAutoSwitchMs > 0 && (this.safariRmsAt - this.lastAutoSwitchMs > 3500);
+                    if (!state.voiceActive || this.hadSilenceGap || longBurst) {
                       this.pendingNewComm = true;
+                      this.lastAutoSwitchMs = this.safariRmsAt;
                     }
                     this.hadSilenceGap = false;
                     this.lastTalkMs = this.safariRmsAt;
@@ -532,7 +537,9 @@ class LiveAudioEngine {
             }, 500);
           }
           this.updatePlayUI();
-          updateVoiceIndicatorUI(false);
+          const activeNow = state.switchFlashUntil > Date.now();
+          state.voiceActive = activeNow;
+          updateVoiceIndicatorUI(activeNow);
           if (sub) sub.textContent = `🔴 Live verbonden (${mount}) — direct geluid actief`;
           appendVoiceLog(`📻 Afgestemd op ${state.activeChannelLabel} (${state.activeFreq} MHz)`);
         }).catch((err) => {
@@ -550,6 +557,7 @@ class LiveAudioEngine {
     this.sessionId++;
     state.isPlaying = false;
     state.voiceActive = false;
+    state.switchFlashUntil = 0;
     this.lastTalkMs = 0;
     this.playStartedAt = 0;
     this.stopSafariAnalyser();
@@ -613,7 +621,8 @@ class LiveAudioEngine {
         rms = this.safariRms;
       }
 
-      const isTalking = state.isPlaying && Boolean(this.lastTalkMs && nowMs - this.lastTalkMs < 1100);
+      const isSwitchFlash = state.switchFlashUntil > nowMs;
+      const isTalking = isSwitchFlash || (state.isPlaying && Boolean(this.lastTalkMs && nowMs - this.lastTalkMs < 1100));
 
       if (state.isPlaying && this.hasAnalyser && this.freqBuf) {
         ctx.lineWidth = 2;
@@ -987,6 +996,23 @@ function getActiveCommunicatingFlight() {
   return chosen;
 }
 
+function activateFlightSwitchRed(flight, shouldLog = true) {
+  const now = Date.now();
+  state.switchFlashUntil = now + 1500;
+  state.voiceActive = true;
+  renderFlightBlocks();
+  updateTalkingFlightPanel(true);
+  updateVoiceIndicatorUI(true);
+  if (shouldLog && flight) {
+    state.lastVoiceLogMs = now;
+    state.lastLoggedFlightId = flight.id;
+    appendVoiceLog(
+      `🔴 CONTACT (${state.activeFreq} MHz) — ${flight.callsign} (${flight.registration} · ${flight.aircraftType}) · ${flight.phase.action}`,
+      true
+    );
+  }
+}
+
 function advanceTalkingFlight() {
   if (state.lockedFlightId) return;
   const candidates = getTalkingCandidates();
@@ -996,8 +1022,9 @@ function advanceTalkingFlight() {
   } else {
     state.activeTalkIndex = 0;
   }
-  state.currentTalkingFlightId = candidates[state.activeTalkIndex].id;
-  updateTalkingFlightPanel(true);
+  const chosen = candidates[state.activeTalkIndex];
+  state.currentTalkingFlightId = chosen.id;
+  activateFlightSwitchRed(chosen, false);
 }
 
 function renderSectorCounts() {
@@ -1068,16 +1095,8 @@ function renderFlightBlocks() {
     `;
     card.addEventListener('click', () => {
       state.lockedFlightId = f.id;
-      renderFlightBlocks();
-      updateTalkingFlightPanel(true);
-      updateVoiceIndicatorUI(state.voiceActive);
+      activateFlightSwitchRed(f, true);
       if (!state.isPlaying) AUDIO.play(state.activeMount);
-      appendVoiceLog(
-        state.voiceActive
-          ? `🔴 CONTACT (${state.activeFreq} MHz) — ${f.callsign} (${f.registration} · ${f.aircraftType}) · ${f.phase.action}`
-          : `🎯 Toestel geselecteerd: ${f.callsign} (${f.registration} · ${f.aircraftType}) — ${f.phase.action}`,
-        state.voiceActive
-      );
     });
     grid.appendChild(card);
   }
@@ -1130,9 +1149,8 @@ function updateTalkingFlightPanel(flash = false) {
   if (unlockBtn) {
     unlockBtn.addEventListener('click', () => {
       state.lockedFlightId = null;
-      renderFlightBlocks();
-      updateTalkingFlightPanel(true);
-      updateVoiceIndicatorUI(state.voiceActive);
+      const nextFlight = getActiveCommunicatingFlight();
+      activateFlightSwitchRed(nextFlight, true);
     });
   }
 
@@ -1286,10 +1304,7 @@ function updateMapMarkers() {
     marker.on('click', () => {
       selectSector(f.sector, false);
       state.lockedFlightId = f.id;
-      renderFlightBlocks();
-      updateTalkingFlightPanel(true);
-      updateVoiceIndicatorUI(state.voiceActive);
-      updateMapMarkers();
+      activateFlightSwitchRed(f, true);
     });
     state.mapMarkers.push(marker);
   }
