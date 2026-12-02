@@ -343,7 +343,7 @@ class LiveAudioEngine {
     this.safariRms = 0;
     this.safariRmsAt = 0;
     this.safariWave = null;
-    this.noiseFloor = 0.015;
+    this.noiseFloor = 0.010;
   }
 
   init() {
@@ -369,27 +369,10 @@ class LiveAudioEngine {
     if (this.audioCtx && this.audioCtx.state === 'suspended') {
       this.audioCtx.resume().catch(() => {});
     }
-    // Gebruik NOOIT createMediaElementSource op live Icecast streams: in Safari/WebKit
-    // dempt dat het <audio>-element. Gebruik alleen captureStream() indien beschikbaar
-    // voor de VU-meter, zodat de luidsprekers 100% native blijven spelen.
-    if (this.audioCtx && this.audioEl && !this.streamSource) {
-      const capFn = this.audioEl.captureStream || this.audioEl.mozCaptureStream;
-      if (typeof capFn === 'function') {
-        try {
-          const mediaStream = capFn.call(this.audioEl);
-          if (mediaStream && mediaStream.getAudioTracks().length > 0) {
-            this.streamSource = this.audioCtx.createMediaStreamSource(mediaStream);
-            this.analyser = this.audioCtx.createAnalyser();
-            this.analyser.fftSize = 256;
-            this.freqBuf = new Uint8Array(this.analyser.frequencyBinCount);
-            this.streamSource.connect(this.analyser);
-            this.hasAnalyser = true;
-          }
-        } catch (e) {
-          this.hasAnalyser = false;
-        }
-      }
-    }
+    // Gebruik voor alle browsers (Brave, Chrome, Safari, iOS/iPadOS, Firefox) de universele
+    // stream-analyser via fetch + decodeAudioData, zodat <audio> 100% native zonder
+    // crossorigin/captureStream-blokkades blijft doorspelen.
+    this.hasAnalyser = false;
   }
 
   stopSafariAnalyser() {
@@ -400,7 +383,7 @@ class LiveAudioEngine {
     this.safariRms = 0;
     this.safariRmsAt = 0;
     this.safariWave = null;
-    this.noiseFloor = 0.015;
+    this.noiseFloor = 0.010;
   }
 
   async startSafariAnalyser(mount, sid) {
@@ -600,11 +583,11 @@ class LiveAudioEngine {
           this.noiseFloor = Math.min(0.035, this.noiseFloor * 0.994 + rms * 0.006);
         }
       }
-      const speechThreshold = Math.max(0.032, this.noiseFloor * 2.4);
+      const speechThreshold = Math.max(0.018, this.noiseFloor * 2.0);
       if (state.isPlaying && rms > speechThreshold && rms < 0.95) {
         this.lastTalkMs = nowMs;
       }
-      const isTalking = state.isPlaying && Boolean(this.lastTalkMs && nowMs - this.lastTalkMs < 900);
+      const isTalking = state.isPlaying && Boolean(this.lastTalkMs && nowMs - this.lastTalkMs < 1100);
 
       if (state.isPlaying && this.hasAnalyser && this.freqBuf) {
         ctx.lineWidth = 2;
