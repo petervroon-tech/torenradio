@@ -873,6 +873,23 @@ body {
 }
 .fsc-phase-pill.landing { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); }
 .fsc-phase-pill.takeoff { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
+.btn-follow-nl {
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: var(--cyan);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.btn-follow-nl:hover { background: rgba(56, 189, 248, 0.28); }
+.btn-follow-nl.active {
+  background: rgba(239, 68, 68, 0.28);
+  border-color: var(--red);
+  color: #fca5a5;
+}
 .fsc-phase-pill.over { background: rgba(168, 85, 247, 0.2); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.4); }
 
 .fsc-sub { font-size: 0.74rem; color: var(--text-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

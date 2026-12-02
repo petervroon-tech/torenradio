@@ -153,6 +153,9 @@ const state = {
   activeChannelLabel: 'Schiphol Approach Noord / Polderbaan',
   flights: [],
   lockedFlightId: null,
+  followFlightId: null,
+  followFlightData: null,
+  followLeftAirspace: false,
   activeTalkIndex: 0,
   currentTalkingFlightId: null,
   lastLoggedFlightId: null,
@@ -226,7 +229,132 @@ function classifyPhase(onGround, vspeedFpm, altMeters, distKm) {
 }
 
 // ── 4. Live ADS-B Radar Engine (Alleen echte Flightradar24 data) ────────────
+const NL_AIRSPACE_BOUNDS = { n: 53.7, s: 50.6, w: 3.1, e: 7.4 };
 let isFetchingAdsb = false;
+
+function isInsideNlAirspace(lat, lon) {
+  return lat >= NL_AIRSPACE_BOUNDS.s && lat <= NL_AIRSPACE_BOUNDS.n
+    && lon >= NL_AIRSPACE_BOUNDS.w && lon <= NL_AIRSPACE_BOUNDS.e;
+}
+
+function parseAdsbRecord(key, arr, ap) {
+  const lat = arr[1];
+  const lon = arr[2];
+  const distKm = haversineKm(ap.lat, ap.lon, lat, lon);
+  const track = Math.round(arr[3] || 0);
+  const altFt = Math.max(0, Math.round(arr[4] || 0));
+  const altMeters = Math.round(altFt * 0.3048);
+  const speedKts = Math.max(0, Math.round(arr[5] || 0));
+  const speedKmh = Math.round(speedKts * 1.852);
+  const aircraftType = (arr[8] || 'Onbekend').trim();
+  const registration = (arr[9] || arr[0] || '---').trim();
+  const origin = (arr[11] || '---').trim();
+  const dest = (arr[12] || '---').trim();
+  const flightNumber = (arr[13] || '').trim();
+  const onGround = arr[14] === 1;
+  const vspeedFpm = Math.round(arr[15] || 0);
+  const callsign = (arr[16] || flightNumber || registration || key).trim();
+  const airline = (arr[18] || (callsign.length >= 3 ? callsign.substring(0, 3) : '---')).trim().toUpperCase();
+
+  const roundedDistKm = Math.round(distKm * 10) / 10;
+  const sector = classifySector(ap, lat, lon, altMeters, vspeedFpm);
+  const phase = classifyPhase(onGround, vspeedFpm, altMeters, roundedDistKm);
+
+  return {
+    id: key,
+    callsign,
+    flightNumber: flightNumber || callsign,
+    registration,
+    airline,
+    aircraftType,
+    origin,
+    dest,
+    lat,
+    lon,
+    distKm: roundedDistKm,
+    altFt,
+    altMeters,
+    speedKts,
+    speedKmh,
+    track,
+    vspeedFpm,
+    sector,
+    phase
+  };
+}
+
+function fetchFollowNlAdsb() {
+  if (!state.followFlightId) return;
+  const old = document.getElementById('adsb-nl-follow-script');
+  if (old) old.remove();
+
+  const script = document.createElement('script');
+  script.id = 'adsb-nl-follow-script';
+  script.src = `https://data-cloud.flightradar24.com/zones/fcgi/feed.js?bounds=${NL_AIRSPACE_BOUNDS.n},${NL_AIRSPACE_BOUNDS.s},${NL_AIRSPACE_BOUNDS.w},${NL_AIRSPACE_BOUNDS.e}&callback=handleFollowNlFeed&_=${Date.now()}`;
+  document.head.appendChild(script);
+}
+
+function syncFollowFrequency(f) {
+  if (!f || !state.followFlightId) return;
+  const ap = AIRPORTS[state.airportKey];
+  // Kies automatisch Toren (<1000m) -> Approach/Departure (1000-4500m) -> Radar/Overvliegend (>=4500m)
+  const targetSecKey = f.altMeters >= 4500 ? 'OVER' : (f.altMeters >= 1000 ? 'N' : f.sector);
+  const sec = ap.sectors[targetSecKey] || ap.sectors.OVER;
+  if (sec && sec.mount !== state.activeMount) {
+    state.activeMount = sec.mount;
+    state.activeFreq = sec.freq;
+    state.activeChannelLabel = sec.channel;
+    const lbl = document.getElementById('activeStationLabel');
+    if (lbl) lbl.textContent = `${sec.channel} (${sec.freq} MHz)`;
+    const sel = document.getElementById('stationSelect');
+    if (sel) sel.value = sec.mount;
+    appendVoiceLog(`📻 Volgmodus schakelt frequentie naar ${sec.channel} (${sec.freq} MHz)`);
+    if (state.isPlaying) AUDIO.play(state.activeMount);
+  }
+}
+
+function startFollowFlight(f) {
+  if (!f) return;
+  state.followFlightId = f.id;
+  state.followFlightData = f;
+  state.followLeftAirspace = false;
+  state.lockedFlightId = f.id;
+  syncFollowFrequency(f);
+  activateFlightSwitchRed(f, true);
+  if (!state.isPlaying) AUDIO.play(state.activeMount);
+  fetchFollowNlAdsb();
+}
+
+function stopFollowFlight() {
+  state.followFlightId = null;
+  state.followFlightData = null;
+  state.followLeftAirspace = false;
+  state.lockedFlightId = null;
+  renderFlightBlocks();
+  updateTalkingFlightPanel(true);
+  updateVoiceIndicatorUI(state.voiceActive);
+  if (state.map) updateMapMarkers();
+}
+
+window.handleFollowNlFeed = (data) => {
+  if (!state.followFlightId || !data || typeof data !== 'object') return;
+  const ap = AIRPORTS[state.airportKey];
+  const arr = data[state.followFlightId];
+  if (Array.isArray(arr) && arr.length >= 14 && isInsideNlAirspace(arr[1], arr[2])) {
+    const updated = parseAdsbRecord(state.followFlightId, arr, ap);
+    state.followFlightData = updated;
+    state.followLeftAirspace = false;
+    syncFollowFrequency(updated);
+    updateTalkingFlightPanel(false);
+    updateVoiceIndicatorUI(state.voiceActive);
+    if (state.map) updateMapMarkers();
+  } else if (!state.followLeftAirspace) {
+    state.followLeftAirspace = true;
+    const name = state.followFlightData ? state.followFlightData.callsign : state.followFlightId;
+    appendVoiceLog(`🛫 ${name} heeft het Nederlandse luchtruim verlaten.`, true);
+    updateTalkingFlightPanel(true);
+  }
+};
 
 function fetchLiveAdsb() {
   if (isFetchingAdsb) return;
@@ -250,6 +378,10 @@ function fetchLiveAdsb() {
   };
   document.head.appendChild(script);
 
+  if (state.followFlightId) {
+    fetchFollowNlAdsb();
+  }
+
   setTimeout(() => { isFetchingAdsb = false; }, 5500);
 }
 
@@ -267,51 +399,9 @@ window.handleTorenAdsbFeed = (data) => {
     const arr = data[key];
     if (!Array.isArray(arr) || arr.length < 14) continue;
 
-    const lat = arr[1];
-    const lon = arr[2];
-    const distKm = haversineKm(ap.lat, ap.lon, lat, lon);
+    const distKm = haversineKm(ap.lat, ap.lon, arr[1], arr[2]);
     if (distKm > ap.radiusKm) continue;
-
-    const track = Math.round(arr[3] || 0);
-    const altFt = Math.max(0, Math.round(arr[4] || 0));
-    const altMeters = Math.round(altFt * 0.3048);
-    const speedKts = Math.max(0, Math.round(arr[5] || 0));
-    const speedKmh = Math.round(speedKts * 1.852);
-    const aircraftType = (arr[8] || 'Onbekend').trim();
-    const registration = (arr[9] || arr[0] || '---').trim();
-    const origin = (arr[11] || '---').trim();
-    const dest = (arr[12] || '---').trim();
-    const flightNumber = (arr[13] || '').trim();
-    const onGround = arr[14] === 1;
-    const vspeedFpm = Math.round(arr[15] || 0);
-    const callsign = (arr[16] || flightNumber || registration || key).trim();
-    const airline = (arr[18] || (callsign.length >= 3 ? callsign.substring(0, 3) : '---')).trim().toUpperCase();
-
-    const roundedDistKm = Math.round(distKm * 10) / 10;
-    const sector = classifySector(ap, lat, lon, altMeters, vspeedFpm);
-    const phase = classifyPhase(onGround, vspeedFpm, altMeters, roundedDistKm);
-
-    parsed.push({
-      id: key,
-      callsign,
-      flightNumber: flightNumber || callsign,
-      registration,
-      airline,
-      aircraftType,
-      origin,
-      dest,
-      lat,
-      lon,
-      distKm: Math.round(distKm * 10) / 10,
-      altFt,
-      altMeters,
-      speedKts,
-      speedKmh,
-      track,
-      vspeedFpm,
-      sector,
-      phase
-    });
+    parsed.push(parseAdsbRecord(key, arr, ap));
   }
 
   // Sorteer op afstand tot het vliegveld (dichtstbijzijnde / meest actieve op toren eerst)
@@ -750,10 +840,15 @@ function updateVoiceIndicatorUI(isTalking) {
   if (liveTag) {
     liveTag.classList.toggle('active', isTalking);
     const liveSpan = liveTag.querySelector('span');
-    if (liveSpan) {
-      liveSpan.textContent = isTalking && activeFlight
-        ? `🎙️ SPREEKT MET TOREN: ${activeFlight.callsign} (${activeFlight.registration} · ${activeFlight.aircraftType})`
-        : (activeFlight ? `📻 Klaar op frequentie: ${activeFlight.callsign}` : '');
+    if (liveSpan && activeFlight) {
+      const isFollowing = Boolean(state.followFlightId && activeFlight.id === state.followFlightId);
+      liveSpan.textContent = isFollowing
+        ? (state.followLeftAirspace
+          ? `✈️ NL-LUCHTRUIM VERLATEN: ${activeFlight.callsign} (${activeFlight.registration})`
+          : `🛰️ VOLGT IN NL-LUCHTRUIM: ${activeFlight.callsign} (${activeFlight.registration} · ${activeFlight.aircraftType})`)
+        : (isTalking
+          ? `🎙️ SPREEKT MET TOREN: ${activeFlight.callsign} (${activeFlight.registration} · ${activeFlight.aircraftType})`
+          : `📻 Klaar op frequentie: ${activeFlight.callsign}`);
     }
   }
 
@@ -993,6 +1088,9 @@ function getTalkingCandidates() {
 }
 
 function getActiveCommunicatingFlight() {
+  if (state.followFlightId && state.followFlightData) {
+    return state.followFlightData;
+  }
   if (state.lockedFlightId) {
     const found = state.flights.find(f => f.id === state.lockedFlightId);
     if (found) return found;
@@ -1102,9 +1200,22 @@ function renderFlightBlocks() {
       </div>
       <div class="fsc-footer">
         <span>${f.phase.action}</span>
-        <span>🎧 Luister</span>
+        <button type="button" class="btn-follow-nl${state.followFlightId === f.id ? ' active' : ''}" title="Volg dit toestel tot het NL-luchtruim verlaat">
+          ${state.followFlightId === f.id ? '🛰️ Volgt NL' : '🎯 Volg NL'}
+        </button>
       </div>
     `;
+    const followBtn = card.querySelector('.btn-follow-nl');
+    if (followBtn) {
+      followBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (state.followFlightId === f.id) {
+          stopFollowFlight();
+        } else {
+          startFollowFlight(f);
+        }
+      });
+    }
     card.addEventListener('click', () => {
       state.lockedFlightId = f.id;
       activateFlightSwitchRed(f, true);
@@ -1129,14 +1240,24 @@ function updateTalkingFlightPanel(flash = false) {
 
   const isTalking = state.voiceActive;
   const isLocked = Boolean(state.lockedFlightId);
+  const isFollowing = Boolean(state.followFlightId && f.id === state.followFlightId);
+  const bannerText = isFollowing
+    ? (state.followLeftAirspace
+      ? `✈️ NL-LUCHTRUIM VERLATEN: ${f.callsign} (${f.registration})`
+      : `🛰️ VOLGT IN NL-LUCHTRUIM: ${f.callsign} (${f.registration} · ${f.aircraftType})`)
+    : (isTalking
+      ? `🎙️ SPREEKT MET TOREN: ${f.callsign} (${f.registration} · ${f.aircraftType})`
+      : `📻 Klaar op frequentie: ${f.callsign}`);
+  const modeActionHtml = isFollowing
+    ? `<button type="button" id="btnStopFollowNl" class="btn-unlock-talk" title="Stop met volgen in NL-luchtruim">✕ Stop volgen</button>`
+    : (isLocked
+      ? `<button type="button" id="btnUnlockAutoTalk" class="btn-unlock-talk" title="Laat dit blok weer automatisch verspringen bij spraak">🔓 Auto-verspringen</button>`
+      : `<span class="auto-jump-tag">🔄 Auto-verspringend</span>`);
+
   box.innerHTML = `
     <div id="talkingLiveBanner" class="talking-live-banner${isTalking ? ' active' : ''}">
-      <span>${isTalking
-        ? `🎙️ SPREEKT MET TOREN: ${f.callsign} (${f.registration} · ${f.aircraftType})`
-        : `📻 Klaar op frequentie: ${f.callsign}`}</span>
-      ${isLocked
-        ? `<button type="button" id="btnUnlockAutoTalk" class="btn-unlock-talk" title="Laat dit blok weer automatisch verspringen bij spraak">🔓 Auto-verspringen</button>`
-        : `<span class="auto-jump-tag">🔄 Auto-verspringend</span>`}
+      <span>${bannerText}</span>
+      ${modeActionHtml}
     </div>
     <div class="tf-header">
       <div>
@@ -1156,6 +1277,11 @@ function updateTalkingFlightPanel(flash = false) {
       <div class="tf-cell"><span class="tf-lbl">Status</span><span class="tf-val">${isTalking ? '🔴 In gesprek' : '🔵 Luisteren'}</span></div>
     </div>
   `;
+
+  const stopFollowBtn = document.getElementById('btnStopFollowNl');
+  if (stopFollowBtn) {
+    stopFollowBtn.addEventListener('click', () => stopFollowFlight());
+  }
 
   const unlockBtn = document.getElementById('btnUnlockAutoTalk');
   if (unlockBtn) {
@@ -1299,8 +1425,12 @@ function updateMapMarkers() {
 
   const activeFlight = getActiveCommunicatingFlight();
   const activeId = activeFlight ? activeFlight.id : null;
+  const mapList = [...state.flights];
+  if (state.followFlightData && !mapList.some(x => x.id === state.followFlightData.id)) {
+    mapList.push(state.followFlightData);
+  }
 
-  for (const f of state.flights) {
+  for (const f of mapList) {
     const isTarget = Boolean(activeId && f.id === activeId);
     const isTalking = state.voiceActive && isTarget;
     const baseColor = f.phase.key === 'landing' ? '#10b981' : (f.phase.key === 'takeoff' ? '#f59e0b' : '#a855f7');

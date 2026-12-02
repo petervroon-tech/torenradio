@@ -159,7 +159,7 @@ def verify_integrity():
 
     # 3. Controleer dat alle statische getElementById-calls in index.html bestaan
     html_ids = set(re.findall(r'id="([^"]+)"', html_src))
-    dynamic_ids = {"talkingLiveBanner", "btnUnlockAutoTalk", "adsb-jsonp-script"}
+    dynamic_ids = {"talkingLiveBanner", "btnUnlockAutoTalk", "btnStopFollowNl", "adsb-jsonp-script", "adsb-nl-follow-script"}
     for ref_id in sorted(set(re.findall(r"document\.getElementById\('([^']+)'\)", js_src))):
         if ref_id not in html_ids and ref_id not in dynamic_ids:
             errors.append(f"Ontbrekend HTML-element voor getElementById('{ref_id}')")
