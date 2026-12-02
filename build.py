@@ -134,6 +134,56 @@ def verify_assets():
     if missing:
         sys.exit(1)
 
+def verify_integrity():
+    import re
+    import shutil
+    base = os.path.dirname(__file__)
+    html_src = open(os.path.join(base, "index.html"), "r", encoding="utf-8").read()
+    js_src = open(os.path.join(base, "app.js"), "r", encoding="utf-8").read()
+    css_src = open(os.path.join(base, "style.css"), "r", encoding="utf-8").read()
+    errors = []
+
+    # 1. JavaScript syntax check indien node beschikbaar is
+    if shutil.which("node"):
+        res = subprocess.run(["node", "--check", os.path.join(base, "app.js")], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if res.returncode != 0:
+            errors.append(f"JS syntaxfout in app.js: {res.stderr.strip()}")
+
+    # 2. Cross-browser audio & Safari/Brave regressiecontroles
+    if "createMediaElementSource(" in js_src:
+        errors.append("Verboden: createMediaElementSource() in app.js (dempt audio in Safari/WebKit)")
+    if "captureStream(" in js_src or ".captureStream" in js_src:
+        errors.append("Verboden: captureStream in app.js (faalt op cross-origin audio in Brave/Chrome en ontbreekt in Safari)")
+    if re.search(r'<audio[^>]*id="liveAtcAudio"[^>]*crossorigin', html_src):
+        errors.append("Verboden: crossorigin op #liveAtcAudio in index.html (kan iOS/Safari 302-streams blokkeren)")
+
+    # 3. Controleer dat alle statische getElementById-calls in index.html bestaan
+    html_ids = set(re.findall(r'id="([^"]+)"', html_src))
+    dynamic_ids = {"talkingLiveBanner", "btnUnlockAutoTalk", "adsb-jsonp-script"}
+    for ref_id in sorted(set(re.findall(r"document\.getElementById\('([^']+)'\)", js_src))):
+        if ref_id not in html_ids and ref_id not in dynamic_ids:
+            errors.append(f"Ontbrekend HTML-element voor getElementById('{ref_id}')")
+
+    # 4. Controleer dat rode communicatie-highlights in style.css aanwezig zijn
+    required_css = [
+        ".comm-panel.voice-active",
+        ".talking-flight-box.voice-active",
+        ".log-panel.voice-active",
+        ".log-entry.voice",
+        ".flight-square-card.voice-talking",
+        ".sector-block.voice-active",
+    ]
+    for sel in required_css:
+        if sel not in css_src:
+            errors.append(f"Ontbrekende CSS-selector voor rode spraakhighlight: {sel}")
+
+    if errors:
+        for err in errors:
+            print(f"❌ {err}")
+        sys.exit(1)
+    print("  ✓ Integriteit & cross-browser checks geslaagd")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--ci", action="store_true")
@@ -144,3 +194,4 @@ if __name__ == "__main__":
     v = update_version(ci_mode=args.ci, sha=args.sha, build_num=args.build_num)
     print(f"✅ version.json bijgewerkt: v{v['version']} Build {v['build']} ({v['git_hash']})")
     verify_assets()
+    verify_integrity()
