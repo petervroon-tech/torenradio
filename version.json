@@ -2,8 +2,8 @@
   "app_name": "Torenradio",
   "version": "1.0.0",
   "build": 1,
-  "git_hash": "abd7b6a",
-  "timestamp": "2026-12-08T10:06:13.919510+00:00",
+  "git_hash": "1829cd8",
+  "timestamp": "2026-12-08T14:48:15.060859+00:00",
   "features": [
     "100% Echte menselijke live stemmen tussen verkeerstoren en cockpit via LiveATC (0% computerstemmen, geen vooraf opgenomen bandjes).",
     "Strikte communicatie op vliegveldniveau met 5 vierkante sectorblokken: Noord, Oost, Zuid, West en Overvliegend.",

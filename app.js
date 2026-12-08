@@ -187,8 +187,70 @@ const state = {
   recordings: [],
   map: null,
   mapLayers: { pdok: null, esri: null },
-  mapMarkers: []
+  mapMarkers: [],
+  approachLayers: [],
+  showApproaches: true
 };
+
+// ── 2b. Officiële Start-/Landingsbanen, ILS & STAR Aanvliegroutes ────────────
+const AIRPORT_PROCEDURES = {
+  EHAM: {
+    runways: [
+      { id: '18R/36L', name: 'Polderbaan 18R/36L', a: [52.3627, 4.7119], b: [52.3286, 4.7119], ils: 'ILS 18R (110.10 MHz · 183°)', hdgA: 3, hdgB: 183 },
+      { id: '18C/36C', name: 'Zwanenburgerbaan 18C/36C', a: [52.3314, 4.7400], b: [52.3016, 4.7400], ils: 'ILS 18C (109.50) / 36C (108.75)', hdgA: 3, hdgB: 183 },
+      { id: '06/24', name: 'Kaagbaan 06/24', a: [52.2877, 4.7347], b: [52.3042, 4.7782], ils: 'ILS 06 (110.55) / 24 (109.15)', hdgA: 238, hdgB: 58 },
+      { id: '09/27', name: 'Buitenveldertbaan 09/27', a: [52.3168, 4.7463], b: [52.3183, 4.7970], ils: 'ILS 27 (111.55 MHz · 267°)', hdgA: 267, hdgB: 87 },
+      { id: '18L/36R', name: 'Aalsmeerbaan 18L/36R', a: [52.3212, 4.7800], b: [52.2906, 4.7800], ils: 'ILS 36R (111.95 MHz · 003°)', hdgA: 3, hdgB: 183 },
+      { id: '04/22', name: 'Schiphol-Oostbaan 04/22', a: [52.3005, 4.7834], b: [52.3142, 4.8027], ils: '04/22', hdgA: 221, hdgB: 41 }
+    ],
+    stars: [
+      { code: 'ARTIP', label: 'STAR ARTIP (Noordoost)', pos: [52.53, 5.55], target: [52.38, 4.74] },
+      { code: 'SUGOL', label: 'STAR SUGOL (West / Noordzee)', pos: [52.45, 3.85], target: [52.36, 4.71] },
+      { code: 'RIVER', label: 'STAR RIVER (Zuid)', pos: [51.90, 4.65], target: [52.26, 4.76] }
+    ]
+  },
+  LHBP: {
+    runways: [
+      { id: '13R/31L', name: 'Baan 13R/31L (3707m)', a: [47.4488, 19.2248], b: [47.4252, 19.2602], ils: 'ILS 13R FER (110.50 · 132°) / ILS 31L FHL (111.50 · 312°)', hdgA: 312, hdgB: 132 },
+      { id: '13L/31R', name: 'Baan 13L/31R (3010m)', a: [47.4543, 19.2485], b: [47.4342, 19.2768], ils: 'ILS 13L BPL (111.70 · 132°) / ILS 31R BPR (109.50 · 312°)', hdgA: 312, hdgB: 132 }
+    ],
+    stars: [
+      { code: 'TORAZ / ARFOX', label: 'STAR 13R/13L (Noordwest)', pos: [47.64, 18.88], target: [47.52, 19.12] },
+      { code: 'GIFRA / BETED', label: 'STAR 13L/13R (Noord / Noordoost)', pos: [47.66, 19.42], target: [47.52, 19.16] },
+      { code: 'ANEXA / EBAMO', label: 'STAR 31L/31R (Zuidoost)', pos: [47.24, 19.62], target: [47.36, 19.36] },
+      { code: 'ULZAK / VAJDI', label: 'STAR 31L/31R (Zuid / Zuidwest)', pos: [47.22, 19.10], target: [47.35, 19.34] }
+    ]
+  },
+  EHRD: {
+    runways: [
+      { id: '06/24', name: 'Baan 06/24 (2200m)', a: [51.9508, 4.4215], b: [51.9617, 4.4519], ils: 'ILS 24 (110.90 MHz) / 06 (108.35 MHz)', hdgA: 238, hdgB: 58 }
+    ],
+    stars: []
+  },
+  EHEH: {
+    runways: [
+      { id: '03/21', name: 'Baan 03/21 (3000m)', a: [51.4375, 5.3638], b: [51.4627, 5.3853], ils: 'ILS 03/21 (109.75 MHz)', hdgA: 213, hdgB: 33 }
+    ],
+    stars: []
+  },
+  EHBK: {
+    runways: [
+      { id: '03/21', name: 'Baan 03/21 (2750m)', a: [50.8998, 5.7604], b: [50.9235, 5.7800], ils: 'ILS 21 (110.75 MHz · 212°)', hdgA: 212, hdgB: 32 }
+    ],
+    stars: []
+  }
+};
+
+function offsetLatLon(lat, lon, distKm, bearingDegVal) {
+  const R = 6371;
+  const brng = bearingDegVal * Math.PI / 180;
+  const lat1 = lat * Math.PI / 180;
+  const lon1 = lon * Math.PI / 180;
+  const d = distKm / R;
+  const lat2 = Math.asin(Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(brng));
+  const lon2 = lon1 + Math.atan2(Math.sin(brng) * Math.sin(d) * Math.cos(lat1), Math.cos(d) - Math.sin(lat1) * Math.sin(lat2));
+  return [lat2 * 180 / Math.PI, lon2 * 180 / Math.PI];
+}
 
 // ── 3. Hulpfuncties: Afstand, Peiling & Sectorbepaling ────────────────────────
 function haversineKm(lat1, lon1, lat2, lon2) {
@@ -1390,7 +1452,11 @@ function selectAirport(icao) {
   }
 
   selectSector(state.sector, false);
-  if (state.map) state.map.setView([ap.lat, ap.lon], 10);
+  if (state.map) {
+    state.map.setView([ap.lat, ap.lon], 10);
+    setPreferredMapLayerForAirport(ap.icao);
+    drawAirportRunwaysAndApproaches();
+  }
   fetchLiveAdsb();
 }
 
@@ -1426,6 +1492,68 @@ function selectSector(sectorKey, autoTune = true) {
 }
 
 // ── 9. Satellietkaart (Leaflet + PDOK 25cm Luchtfoto / Esri) ─────────────────
+function setPreferredMapLayerForAirport(icao) {
+  if (!state.map || !state.mapLayers.pdok || !state.mapLayers.esri) return;
+  const isNl = icao.startsWith('EH');
+  const btnPdok = document.getElementById('btnLayerPdok');
+  const btnEsri = document.getElementById('btnLayerEsri');
+  if (isNl) {
+    if (state.map.hasLayer(state.mapLayers.esri)) state.map.removeLayer(state.mapLayers.esri);
+    if (!state.map.hasLayer(state.mapLayers.pdok)) state.mapLayers.pdok.addTo(state.map);
+    if (btnPdok) btnPdok.classList.add('active');
+    if (btnEsri) btnEsri.classList.remove('active');
+  } else {
+    if (state.map.hasLayer(state.mapLayers.pdok)) state.map.removeLayer(state.mapLayers.pdok);
+    if (!state.map.hasLayer(state.mapLayers.esri)) state.mapLayers.esri.addTo(state.map);
+    if (btnEsri) btnEsri.classList.add('active');
+    if (btnPdok) btnPdok.classList.remove('active');
+  }
+}
+
+function drawAirportRunwaysAndApproaches() {
+  if (!state.map || typeof L === 'undefined') return;
+  for (const layer of state.approachLayers) state.map.removeLayer(layer);
+  state.approachLayers = [];
+  if (!state.showApproaches) return;
+
+  const proc = AIRPORT_PROCEDURES[state.airportKey];
+  if (!proc) return;
+
+  for (const rwy of proc.runways) {
+    // 1. Verlengde ILS Aanvlieglijnen (18 km aan beide kanten)
+    const extA = offsetLatLon(rwy.a[0], rwy.a[1], 18, rwy.hdgA);
+    const extB = offsetLatLon(rwy.b[0], rwy.b[1], 18, rwy.hdgB);
+    const ilsLineA = L.polyline([extA, rwy.a], {
+      color: '#10b981', weight: 2, dashArray: '6, 6', opacity: 0.85
+    }).addTo(state.map);
+    const ilsLineB = L.polyline([rwy.b, extB], {
+      color: '#10b981', weight: 2, dashArray: '6, 6', opacity: 0.85
+    }).addTo(state.map);
+    ilsLineA.bindTooltip(`🛬 Aanvliegroute ${rwy.name} · ${rwy.ils}`);
+    ilsLineB.bindTooltip(`🛬 Aanvliegroute ${rwy.name} · ${rwy.ils}`);
+    state.approachLayers.push(ilsLineA, ilsLineB);
+
+    // 2. Werkelijke Start- / Landingsbaan
+    const rwyLine = L.polyline([rwy.a, rwy.b], {
+      color: '#ffc917', weight: 5, opacity: 0.95
+    }).addTo(state.map);
+    rwyLine.bindTooltip(`🛫 ${rwy.name} · ${rwy.ils}`);
+    state.approachLayers.push(rwyLine);
+  }
+
+  // 3. Officiële STAR Aanvliegroutes / IAF Waypoints
+  for (const st of proc.stars) {
+    const feeder = L.polyline([st.pos, st.target], {
+      color: '#38bdf8', weight: 2, dashArray: '4, 7', opacity: 0.75
+    }).addTo(state.map);
+    const wp = L.circleMarker(st.pos, {
+      radius: 5.5, color: '#38bdf8', weight: 2, fillColor: '#090e1a', fillOpacity: 0.95
+    }).addTo(state.map);
+    wp.bindTooltip(`${st.code} — ${st.label}`, { permanent: true, direction: 'top', opacity: 0.88 });
+    state.approachLayers.push(feeder, wp);
+  }
+}
+
 function initMapIfNeeded() {
   if (state.map || typeof L === 'undefined') return;
   const ap = AIRPORTS[state.airportKey];
@@ -1434,13 +1562,15 @@ function initMapIfNeeded() {
   state.mapLayers.pdok = L.tileLayer(
     'https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/{z}/{x}/{y}.jpeg',
     { maxZoom: 19, attribution: 'PDOK 25cm Luchtfoto Actueel' }
-  ).addTo(state.map);
+  );
 
   state.mapLayers.esri = L.tileLayer(
     'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     { maxZoom: 18, attribution: 'Esri World Imagery' }
   );
 
+  setPreferredMapLayerForAirport(ap.icao);
+  drawAirportRunwaysAndApproaches();
   updateMapMarkers();
 }
 
@@ -1583,7 +1713,15 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Kaartlagen
+  // Kaartlagen & Aanvliegroutes toggle
+  const btnToggleApp = document.getElementById('btnToggleApproaches');
+  if (btnToggleApp) {
+    btnToggleApp.addEventListener('click', () => {
+      state.showApproaches = !state.showApproaches;
+      btnToggleApp.classList.toggle('active', state.showApproaches);
+      drawAirportRunwaysAndApproaches();
+    });
+  }
   document.getElementById('btnLayerPdok').addEventListener('click', (e) => {
     if (!state.map) return;
     state.map.removeLayer(state.mapLayers.esri);
