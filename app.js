@@ -235,9 +235,13 @@ const AIRPORT_PROCEDURES = {
   },
   EHBK: {
     runways: [
-      { id: '03/21', name: 'Baan 03/21 (2750m)', a: [50.8998, 5.7604], b: [50.9235, 5.7800], ils: 'ILS 21 (110.75 MHz · 212°)', hdgA: 212, hdgB: 32 }
+      { id: '03/21', name: 'Baan 03/21 (2750m)', a: [50.8998, 5.7604], b: [50.9235, 5.7800], ils: 'ILS 03 BKZ (111.55 · 032°) / ILS 21 BKN (111.55 · 212°)', hdgA: 212, hdgB: 32 }
     ],
-    stars: []
+    stars: [
+      { code: 'BAXIM / BOBMO', label: 'STAR EHBK (Noordwest / West)', pos: [51.14, 5.42], target: [51.02, 5.86] },
+      { code: 'MODRU / OSGOS', label: 'STAR EHBK (Noordoost / Oost)', pos: [51.12, 6.18], target: [51.02, 5.86] },
+      { code: 'OLNO / RUMER', label: 'STAR EHBK (Zuid / Zuidoost)', pos: [50.66, 5.66], target: [50.80, 5.68] }
+    ]
   }
 };
 
