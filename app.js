@@ -69,20 +69,20 @@ const AIRPORTS = {
   EHBK: {
     icao: 'EHBK',
     iata: 'MST',
+    flag: '🇳🇱',
     name: 'Maastricht Aachen',
     lat: 50.9117,
     lon: 5.7701,
     radiusKm: 40,
     sectors: {
-      N: { label: 'NOORD', mount: 'eham_twr_0624', freq: '123.975', channel: 'Maastricht Approach Noord' },
-      E: { label: 'OOST', mount: 'eham_twr_0624', freq: '119.475', channel: 'Maastricht Toren Oost' },
-      S: { label: 'ZUID', mount: 'eham_twr_0624', freq: '119.475', channel: 'Maastricht Toren Zuid' },
-      W: { label: 'WEST', mount: 'eham_twr_0624', freq: '123.975', channel: 'Maastricht Approach West' },
-      OVER: { label: 'OVERVLIEGEND', mount: 'eham_twr_18c36c', freq: '132.850', channel: 'Maastricht UAC Overvliegend' }
+      N: { label: 'NOORD', mount: 'ehbk2', freq: '123.975', channel: 'Maastricht Approach Noord (Live EHBK)' },
+      E: { label: 'OOST', mount: 'ehbk2', freq: '119.475', channel: 'Maastricht Toren Oost (Live EHBK)' },
+      S: { label: 'ZUID', mount: 'ehbk2', freq: '119.475', channel: 'Maastricht Toren Zuid (Live EHBK)' },
+      W: { label: 'WEST', mount: 'ehbk2', freq: '123.975', channel: 'Maastricht Approach West (Live EHBK)' },
+      OVER: { label: 'OVERVLIEGEND', mount: 'ehbk2', freq: '132.850', channel: 'Maastricht UAC / Radar (Live EHBK)' }
     },
     channels: [
-      { id: 'eham_twr_0624', name: 'Maastricht Toren / Approach (119.475 MHz)', freq: '119.475' },
-      { id: 'eham_twr_18c36c', name: 'Maastricht Upper Area (132.850 MHz)', freq: '132.850' }
+      { id: 'ehbk2', name: 'Maastricht Toren & Approach (119.475 MHz · Live)', freq: '119.475' }
     ]
   },
   EHGG: {
@@ -140,6 +140,25 @@ const AIRPORTS = {
     channels: [
       { id: 'eham_twr_0624', name: 'Teuge Airport Radio (120.255 MHz)', freq: '120.255' },
       { id: 'eham_twr_18c36c', name: 'Oost-Nederland Radar (124.300 MHz)', freq: '124.300' }
+    ]
+  },
+  LHBP: {
+    icao: 'LHBP',
+    iata: 'BUD',
+    flag: '🇭🇺',
+    name: 'Budapest Ferenc Liszt',
+    lat: 47.4369,
+    lon: 19.2556,
+    radiusKm: 55,
+    sectors: {
+      N: { label: 'NOORD', mount: 'lhbp_twr', freq: '118.100', channel: 'Budapest Toren Noord (Live LHBP)' },
+      E: { label: 'OOST', mount: 'lhbp_twr', freq: '118.100', channel: 'Budapest Toren Oost (Live LHBP)' },
+      S: { label: 'ZUID', mount: 'lhbp_twr', freq: '118.100', channel: 'Budapest Toren Zuid (Live LHBP)' },
+      W: { label: 'WEST', mount: 'lhbp_twr', freq: '118.100', channel: 'Budapest Toren West (Live LHBP)' },
+      OVER: { label: 'OVERVLIEGEND', mount: 'lhbp_twr', freq: '129.700', channel: 'Budapest Radar / Toren (Live LHBP)' }
+    },
+    channels: [
+      { id: 'lhbp_twr', name: 'Budapest Toren (118.100 MHz · Live LHBP)', freq: '118.100' }
     ]
   }
 };
@@ -1356,7 +1375,7 @@ function selectAirport(icao) {
   state.lockedFlightId = null;
 
   const heading = document.getElementById('airportHeading');
-  if (heading) heading.textContent = `🇳🇱 ${ap.name} (${ap.icao})`;
+  if (heading) heading.textContent = `${ap.flag || '🇳🇱'} ${ap.name} (${ap.icao})`;
 
   const sel = document.getElementById('stationSelect');
   if (sel) {
