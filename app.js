@@ -15,10 +15,10 @@ const AIRPORTS = {
     lon: 4.7683,
     radiusKm: 55,
     sectors: {
-      N: { label: 'NOORD', mount: 'eham_twr_042218l36r', freq: '119.050', channel: 'Schiphol Approach Noord / Polderbaan' },
-      E: { label: 'OOST', mount: 'eham_twr_0624', freq: '121.200', channel: 'Schiphol Approach & Departure Oost' },
-      S: { label: 'ZUID', mount: 'eham_twr_0624', freq: '118.100', channel: 'Schiphol Kaagbaan Toren 1' },
-      W: { label: 'WEST', mount: 'eham_twr_042218l36r', freq: '118.275', channel: 'Schiphol Polderbaan Toren 2 (18R)' },
+      N: { label: 'NOORD · ARTIP', mount: 'eham_twr_042218l36r', freq: '119.050', channel: 'Schiphol Approach Noord / Polderbaan' },
+      E: { label: 'OOST · ARNEM', mount: 'eham_twr_0624', freq: '121.200', channel: 'Schiphol Approach & Departure Oost' },
+      S: { label: 'ZUID · RIVER', mount: 'eham_twr_0624', freq: '118.100', channel: 'Schiphol Kaagbaan Toren 1' },
+      W: { label: 'WEST · SUGOL', mount: 'eham_twr_042218l36r', freq: '118.275', channel: 'Schiphol Polderbaan Toren 2 (18R)' },
       OVER: { label: 'OVERVLIEGEND', mount: 'eham_twr_18c36c', freq: '124.300', channel: 'Amsterdam Radar / Zwanenburgerbaan' }
     },
     channels: [
@@ -75,11 +75,11 @@ const AIRPORTS = {
     lon: 5.7701,
     radiusKm: 40,
     sectors: {
-      N: { label: 'NOORD', mount: 'ehbk2', freq: '123.975', channel: 'Maastricht Approach Noord (Live EHBK)' },
-      E: { label: 'OOST', mount: 'ehbk2', freq: '119.475', channel: 'Maastricht Toren Oost (Live EHBK)' },
-      S: { label: 'ZUID', mount: 'ehbk2', freq: '119.475', channel: 'Maastricht Toren Zuid (Live EHBK)' },
-      W: { label: 'WEST', mount: 'ehbk2', freq: '123.975', channel: 'Maastricht Approach West (Live EHBK)' },
-      OVER: { label: 'OVERVLIEGEND', mount: 'ehbk2', freq: '132.850', channel: 'Maastricht UAC / Radar (Live EHBK)' }
+      N: { label: 'NOORD · BAXIM/BOBMO', mount: 'ehbk2', freq: '123.975', channel: 'Maastricht Approach Noord (Live EHBK)' },
+      E: { label: 'OOST · MODRU/OSGOS', mount: 'ehbk2', freq: '119.475', channel: 'Maastricht Toren Oost (Live EHBK)' },
+      S: { label: 'ZUID · OLNO/RUMER', mount: 'ehbk2', freq: '119.475', channel: 'Maastricht Toren Zuid (Live EHBK)' },
+      W: { label: 'WEST · ILS 03/21', mount: 'ehbk2', freq: '123.975', channel: 'Maastricht Approach West (Live EHBK)' },
+      OVER: { label: 'OVERVLIEGEND · MUAC', mount: 'ehbk2', freq: '132.850', channel: 'Maastricht UAC / Radar (Live EHBK)' }
     },
     channels: [
       { id: 'ehbk2', name: 'Maastricht Toren & Approach (119.475 MHz · Live)', freq: '119.475' }
@@ -151,11 +151,11 @@ const AIRPORTS = {
     lon: 19.2556,
     radiusKm: 55,
     sectors: {
-      N: { label: 'NOORD', mount: 'lhbp_twr', freq: '118.100', channel: 'Budapest Toren Noord (Live LHBP)' },
-      E: { label: 'OOST', mount: 'lhbp_twr', freq: '118.100', channel: 'Budapest Toren Oost (Live LHBP)' },
-      S: { label: 'ZUID', mount: 'lhbp_twr', freq: '118.100', channel: 'Budapest Toren Zuid (Live LHBP)' },
-      W: { label: 'WEST', mount: 'lhbp_twr', freq: '118.100', channel: 'Budapest Toren West (Live LHBP)' },
-      OVER: { label: 'OVERVLIEGEND', mount: 'lhbp_twr', freq: '129.700', channel: 'Budapest Radar / Toren (Live LHBP)' }
+      N: { label: 'NOORD · GIFRA/BETED', mount: 'lhbp_twr', freq: '118.100', channel: 'Budapest Toren 13L/13R Noord (Live LHBP)' },
+      E: { label: 'OOST · ANEXA/EBAMO', mount: 'lhbp_twr', freq: '118.100', channel: 'Budapest Toren 31L/31R Oost (Live LHBP)' },
+      S: { label: 'ZUID · ULZAK/VAJDI', mount: 'lhbp_twr', freq: '118.100', channel: 'Budapest Toren 31L/31R Zuid (Live LHBP)' },
+      W: { label: 'WEST · TORAZ/ARFOX', mount: 'lhbp_twr', freq: '118.100', channel: 'Budapest Toren 13R/13L West (Live LHBP)' },
+      OVER: { label: 'OVERVLIEGEND · BUD', mount: 'lhbp_twr', freq: '129.700', channel: 'Budapest Radar / En-Route (Live LHBP)' }
     },
     channels: [
       { id: 'lhbp_twr', name: 'Budapest Toren (118.100 MHz · Live LHBP)', freq: '118.100' }
@@ -1225,10 +1225,12 @@ function advanceTalkingFlight() {
 }
 
 function renderSectorCounts() {
+  const ap = AIRPORTS[state.airportKey];
   ['N', 'E', 'S', 'W', 'OVER'].forEach(sec => {
     const el = document.getElementById(`countSector${sec}`);
     if (el) el.textContent = getSectorFlights(sec).length;
-    const ap = AIRPORTS[state.airportKey];
+    const nameEl = document.getElementById(`nameSector${sec}`);
+    if (nameEl && ap.sectors[sec]) nameEl.textContent = ap.sectors[sec].label;
     const freqEl = document.getElementById(`freqSector${sec}`);
     if (freqEl && ap.sectors[sec]) freqEl.textContent = `${ap.sectors[sec].freq} MHz`;
   });
@@ -1439,6 +1441,8 @@ function selectAirport(icao) {
   const ap = AIRPORTS[icao] || AIRPORTS.EHAM;
   state.airportKey = ap.icao;
   state.lockedFlightId = null;
+  state.flights = [];
+  isFetchingAdsb = false;
 
   const heading = document.getElementById('airportHeading');
   if (heading) heading.textContent = `${ap.flag || '🇳🇱'} ${ap.name} (${ap.icao})`;
@@ -1455,12 +1459,15 @@ function selectAirport(icao) {
     }
   }
 
-  selectSector(state.sector, false);
+  renderSectorCounts();
+  selectSector(state.sector, state.isPlaying);
   if (state.map) {
     state.map.setView([ap.lat, ap.lon], 10);
     setPreferredMapLayerForAirport(ap.icao);
     drawAirportRunwaysAndApproaches();
+    updateMapMarkers();
   }
+  setAdsbStatus(`Laden van ${ap.icao}...`, 'gold');
   fetchLiveAdsb();
 }
 
